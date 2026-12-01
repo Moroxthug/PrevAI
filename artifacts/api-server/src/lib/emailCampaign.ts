@@ -10,7 +10,7 @@
 // should also set the List-Unsubscribe headers (see campaignHeaders()).
 
 import { MARKET } from "@workspace/config";
-import { campaignLayout, kp, kh, kList, kFeatures, kNote, kQuote, kButton, image, divider, infoTable, esc, type Tone } from "./emailLayout.js";
+import { layout, p, h2, checklist, featureGrid, callout, quoteHtml, button, image, divider, infoTable, esc, type Tone } from "./emailLayout.js";
 
 /** A price list: what PrevAI produces, shown as an example. Last row is the total. */
 export type PricesBlock = { type: "prices"; title: string; note?: string; rows: Array<{ label: string; value: string }>; total?: { label: string; value: string } };
@@ -74,23 +74,23 @@ function renderBlock(b: CampaignBlock, utm: (h: string) => string): string {
         .replace(/\r/g, "")
         .trim()
         .split(/\n{2,}/)
-        .map((para) => kp(inline(para)))
+        .map((para) => p(inline(para)))
         .join("");
     case "heading":
-      return kh(b.text);
+      return h2(b.text);
     case "image":
       return image(b.src, b.alt, { href: b.href ? utm(b.href) : undefined, radius: 12 });
     case "checklist":
-      return kList(b.items.map(inline));
+      return checklist(b.items.map(inline));
     case "features":
-      return kFeatures(b.items.map((it) => ({ title: it.title, html: inline(it.text) })));
+      return featureGrid(b.items.map((it) => ({ title: it.title, html: inline(it.text) })));
     case "callout":
-      // `tone` stays in the data for older campaigns; the note is always neutral.
-      return kNote(inline(b.text));
+      // The panel is always neutral; warning/danger only colour the words.
+      return callout(inline(b.text), b.tone);
     case "quote":
-      return kQuote(inline(b.text), b.author);
+      return quoteHtml(inline(b.text), b.author);
     case "button":
-      return kButton(utm(b.href), b.label);
+      return button(utm(b.href), b.label, { variant: b.variant });
     case "divider":
       return divider();
     case "prices":
@@ -121,13 +121,13 @@ export const EXAMPLE_PRICES: PricesBlock = {
 
 export function buildCampaignEmail(content: CampaignContent, opts: { unsubscribeUrl: string; campaignId: string; senderIdentity?: string | null }): string {
   const utm = (h: string) => withUtm(h, opts.campaignId);
-  const hello = kp(content.firstName ? `Ciao ${esc(content.firstName)},` : "Ciao,");
-  return campaignLayout({
+  const hello = p(content.firstName ? `Ciao ${esc(content.firstName)},` : "Ciao,");
+  return layout({
     title: content.subject,
     preheader: content.preheader,
     heading: content.heading,
     lead: content.lead,
-    cta: content.cta ? { href: utm(content.cta.href), label: content.cta.label } : undefined,
+    heroCta: content.cta ? { href: utm(content.cta.href), label: content.cta.label } : undefined,
     bodyHtml: hello + content.blocks.map((b) => renderBlock(b, utm)).join(""),
     signature: content.signature?.trim() || MARKET.brand,
     footerHtml: `Ti scriviamo perché hai un account ${MARKET.brand}.${opts.senderIdentity ? `<br/>${esc(opts.senderIdentity)}` : ""}`,
