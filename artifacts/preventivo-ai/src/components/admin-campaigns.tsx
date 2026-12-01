@@ -453,7 +453,7 @@ function Editor(props: {
             <input className={input} value={c.cta?.href ?? ""} onChange={(e) => setContent({ cta: { label: c.cta?.label ?? "", href: e.target.value } })} />
           </Field>
           <div className="col-span-2">
-            <Field label="Firma" hint="Chi firma l'email, una riga per riga (es. Youssef, a capo, PrevAI). Vuota = PrevAI.">
+            <Field label="Firma" hint="Chi firma l'email (es. Il team di PrevAI). Vuota = PrevAI.">
               <textarea className={input} rows={2} maxLength={120} value={c.signature ?? ""} onChange={(e) => setContent({ signature: e.target.value })} />
             </Field>
           </div>

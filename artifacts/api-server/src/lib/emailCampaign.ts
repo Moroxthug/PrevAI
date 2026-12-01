@@ -37,7 +37,7 @@ export type CampaignContent = {
   blocks: CampaignBlock[];
   /** Main call to action, rendered after the blocks. */
   cta?: { label: string; href: string };
-  /** Who signs the letter, e.g. "Youssef\nPrevAI". Missing = "PrevAI". */
+  /** Who signs, e.g. "Il team di PrevAI". Never a real person's name. Missing = "PrevAI". */
   signature?: string;
   /** Personalisation: "Ciao {nome}," is added at the top when given. */
   firstName?: string | null;
@@ -160,7 +160,7 @@ export const CAMPAIGN_EXAMPLES: Record<string, CampaignContent> = {
       { type: "text", text: "Poi sistemi quello che non ti torna e lo mandi al cliente: PDF con il tuo logo o link da accettare online." },
     ],
     cta: { label: "Apri PrevAI", href: `${MARKET.siteUrl}/dashboard` },
-    signature: "Youssef\nPrevAI",
+    signature: "Il team di PrevAI",
   },
   /** Product news. */
   novita: {
@@ -176,6 +176,6 @@ export const CAMPAIGN_EXAMPLES: Record<string, CampaignContent> = {
       { type: "text", text: "Se vuoi che i solleciti partano da soli, li trovi in Impostazioni → Automazioni." },
     ],
     cta: { label: "Apri PrevAI", href: `${MARKET.siteUrl}/dashboard` },
-    signature: "Youssef\nPrevAI",
+    signature: "Il team di PrevAI",
   },
 };
