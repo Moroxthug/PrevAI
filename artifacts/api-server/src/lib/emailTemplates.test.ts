@@ -123,8 +123,8 @@ describe("EMAIL-1 templates", () => {
     expect(rendered.length).toBeGreaterThan(20);
     for (const r of rendered) {
       expect(r.html, r.name).toContain('name="color-scheme" content="light dark"');
-      // Campaigns use the letter layout (small badge letterhead), everything else the card layout.
-      expect(r.html, r.name).toMatch(r.name.startsWith("campaign-") ? /class="l-letterhead"/ : /\/email\/header-v2\.png|class="e-chipwrap e-head"/);
+      // Campaigns use the campaign layout (hero artwork), everything else the card layout.
+      expect(r.html, r.name).toMatch(r.name.startsWith("campaign-") ? /\/email\/campaign-hero\.png/ : /\/email\/header-v2\.png|class="e-chipwrap e-head"/);
       expect(r.html, r.name).not.toContain("prevai-logo.png");
       expect(r.html, r.name).not.toMatch(/class="(box|row|cta|btn|msg|muted)"/);
       expect(r.html, r.name).not.toContain("undefined");

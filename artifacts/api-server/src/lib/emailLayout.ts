@@ -300,86 +300,153 @@ function headerHtml(brand: LayoutBrand): string {
 </td></tr>`;
 }
 
-// ── Letter layout (campaigns) ───────────────────────────────────────────────
+// ── Campaign layout ─────────────────────────────────────────────────────────
 //
-// Marketing to our own users reads like a note from a person, not a product
-// banner: white page, no card, small logo, normal paragraphs, one plain button,
-// a signature, a quiet footer. What made the old campaign look machine-made
-// was the kit (tick bubbles, tinted boxes, purple arrow button, rounded card),
-// so none of it is used here.
+// Marketing to our own users, in the manner of the big senders (Stripe,
+// Airbnb, Linear): a branded hero with the headline and the main button, a
+// calm white body, a signed footer. The hero artwork (public/email/
+// campaign-hero.png, 1200×200 @2x) is an image, so no client recolours it;
+// the navy band under it carries `fixedBg` so the Gmail app keeps it navy too.
+// No tick bubbles, no tinted pills: hierarchy comes from type and spacing.
 
-const LETTER_CSS = `
+const K = {
+  page: "#eef0f4",
+  body: "#ffffff",
+  ink: "#262838",
+  muted: "#73758a",
+  line: "#e9eaf0",
+  panel: "#f6f7f9",
+  heroText: "#c9cae6",
+} as const;
+
+const CAMPAIGN_CSS = `
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
 @media (prefers-color-scheme: dark) {
-  .l-page, body { background:#121214 !important; }
-  .l-ink, .l-ink a { color:#e6e6ea !important; }
-  .l-head { color:#f4f4f8 !important; }
-  .l-muted, .l-muted a { color:#8e8e98 !important; }
-  .l-line { border-color:#2c2c33 !important; }
-  .l-panel { background:#1c1c21 !important; }
-  .l-btn td { background:#ececf3 !important; background-image:none !important; }
-  .l-btn a { color:#101031 !important; }
-  .e-panel { background:#1c1c21 !important; }
-  .e-title { color:#f4f4f8 !important; }
-  .e-muted { color:#8e8e98 !important; }
-  .e-line { border-color:#2c2c33 !important; }
+  .k-page, body { background:#0b0b12 !important; }
+  .k-body { background:#16161f !important; }
+  .k-ink, .k-ink a { color:#dcdde6 !important; }
+  .k-title { color:#f5f5fa !important; }
+  .k-muted, .k-muted a { color:#8f90a3 !important; }
+  .k-line { border-color:#2a2a38 !important; }
+  .k-panel { background:#1e1e2a !important; }
+  .k-btn-body td { box-shadow:inset 0 0 0 1px rgba(255,255,255,.22) !important; }
+  .k-avatar { background:#ffffff !important; background-image:none !important; color:#101031 !important; }
+  .e-panel { background:#1e1e2a !important; }
+  .e-title { color:#f5f5fa !important; }
+  .e-muted { color:#8f90a3 !important; }
+  .e-line { border-color:#2a2a38 !important; }
   .e-accent { color:#b69cff !important; }
 }
-[data-ogsc] .l-ink { color:#e6e6ea !important; }
-[data-ogsc] .l-head { color:#f4f4f8 !important; }
-[data-ogsc] .l-muted { color:#8e8e98 !important; }
-[data-ogsb] .l-page { background:#121214 !important; }
+[data-ogsc] .k-ink { color:#dcdde6 !important; }
+[data-ogsc] .k-title { color:#f5f5fa !important; }
+[data-ogsc] .k-muted { color:#8f90a3 !important; }
+[data-ogsb] .k-page { background:#0b0b12 !important; }
+[data-ogsb] .k-body { background:#16161f !important; }
 @media only screen and (max-width:620px) {
-  .l-wrap { padding:28px 22px 36px !important; }
-  .l-btn a { display:block !important; text-align:center !important; }
+  .k-wrap { padding:0 !important; }
+  .k-card, .k-hero-img { border-radius:0 !important; }
+  .k-pad { padding-left:24px !important; padding-right:24px !important; }
+  .k-h1 { font-size:28px !important; }
+  .k-btn { width:100% !important; }
+  .k-btn td { width:100% !important; }
+  .k-btn a { display:block !important; text-align:center !important; }
+  .k-col { display:block !important; width:100% !important; padding:0 0 4px !important; }
 }
-a { color:${C.navy}; }
+a { color:${C.purple}; }
 `;
 
-const LETTER_INK = "#1f2028";
-const LETTER_MUTED = "#80818c";
-const LETTER_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-
-/** Letter paragraph. */
-export function lp(html: string): string {
-  return `<p class="l-ink" style="margin:0 0 18px;font-size:16px;line-height:1.65;color:${LETTER_INK};">${html}</p>`;
+/** Body paragraph. */
+export function kp(html: string): string {
+  return `<p class="k-ink" style="margin:0 0 18px;font-size:16px;line-height:1.7;color:${K.ink};">${html}</p>`;
 }
 
-/** Plain list, the way a person types one: a dash per line, no icons. `items` are HTML. */
-export function letterList(items: string[]): string {
+/** Section title inside the body. */
+export function kh(text: string): string {
+  return `<p class="k-title" style="margin:34px 0 10px;font-size:19px;line-height:1.35;font-weight:700;letter-spacing:-0.3px;color:${C.navy};">${esc(text)}</p>`;
+}
+
+/** Bulleted list: a small brand dot, generous rows. `items` are HTML. */
+export function kList(items: string[]): string {
   const rows = items
-    .map((html) => `<tr><td width="18" valign="top" class="l-ink" style="padding:0 0 8px;font-size:16px;line-height:1.65;color:${LETTER_INK};">–</td><td class="l-ink" style="padding:0 0 8px;font-size:16px;line-height:1.65;color:${LETTER_INK};">${html}</td></tr>`)
+    .map(
+      (html) =>
+        `<tr><td width="22" valign="top" style="padding:10px 0 0;"><div style="width:6px;height:6px;border-radius:3px;${fixedBg(C.purple)}font-size:0;line-height:0;">&nbsp;</div></td><td class="k-ink" style="padding:0 0 12px;font-size:16px;line-height:1.65;color:${K.ink};">${html}</td></tr>`,
+    )
     .join("");
-  return `<table ${TABLE} width="100%" style="margin:0 0 18px;">${rows}</table>`;
+  return `<table ${TABLE} width="100%" style="margin:4px 0 18px;">${rows}</table>`;
 }
 
-/** One understated button: navy, square-ish, no arrow. Fixed colour so the Gmail app can't invert it. */
-export function letterButton(href: string, label: string): string {
-  return `<table ${TABLE} class="l-btn" style="margin:8px 0 26px;">
-<tr><td bgcolor="${C.navy}" style="border-radius:6px;${fixedBg(C.navy)}">
-<a href="${esc(href)}" target="_blank" style="display:inline-block;padding:13px 22px;font-family:${LETTER_FONT};font-size:15px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(label)}</a>
+/** Points side by side (stack on phones), each under a hairline. */
+export function kFeatures(items: Array<{ title: string; html: string }>): string {
+  const cell = (it?: { title: string; html: string }, left = true) =>
+    it
+      ? `<td class="k-col" width="50%" valign="top" style="padding:0 ${left ? "16px" : "0"} 22px ${left ? "0" : "16px"};"><div class="k-line" style="border-top:1px solid ${K.line};padding-top:16px;"><div class="k-title" style="font-size:15.5px;font-weight:700;color:${C.navy};margin:0 0 6px;">${esc(it.title)}</div><div class="k-muted" style="font-size:14.5px;line-height:1.6;color:${K.muted};">${it.html}</div></div></td>`
+      : `<td class="k-col" width="50%"></td>`;
+  const rows: string[] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(`<tr>${cell(items[i], true)}${cell(items[i + 1], false)}</tr>`);
+  return `<table ${TABLE} width="100%" style="margin:14px 0 8px;">${rows.join("")}</table>`;
+}
+
+/** Neutral highlighted note. */
+export function kNote(html: string): string {
+  return `<table ${TABLE} width="100%" style="margin:6px 0 24px;"><tr><td class="k-panel k-ink" bgcolor="${K.panel}" style="padding:18px 22px;background:${K.panel};border-radius:12px;font-size:15.5px;line-height:1.6;color:${K.ink};">${html}</td></tr></table>`;
+}
+
+/** Words someone would type (an example), set apart. */
+export function kQuote(html: string, author?: string): string {
+  return `<table ${TABLE} width="100%" style="margin:6px 0 24px;"><tr><td class="k-panel" bgcolor="${K.panel}" style="padding:18px 22px;background:${K.panel};border-radius:12px;"><div class="k-title" style="font-size:16px;line-height:1.6;color:${C.navy};">&ldquo;${html}&rdquo;</div>${author ? `<div class="k-muted" style="margin-top:8px;font-size:13px;color:${K.muted};">${esc(author)}</div>` : ""}</td></tr></table>`;
+}
+
+/** Button. `onDark` = white on the navy hero; otherwise navy on white. */
+export function kButton(href: string, label: string, opts: { onDark?: boolean } = {}): string {
+  const bg = opts.onDark ? "#ffffff" : C.navy;
+  const fg = opts.onDark ? C.navy : "#ffffff";
+  return `<table ${TABLE} class="k-btn ${opts.onDark ? "" : "k-btn-body"}" style="margin:${opts.onDark ? "28px 0 0" : "10px 0 26px"};">
+<tr><td bgcolor="${bg}" style="border-radius:10px;${fixedBg(bg)}">
+<a href="${esc(href)}" target="_blank" style="display:inline-block;padding:15px 26px;font-family:${FONT};font-size:15px;font-weight:650;line-height:1;color:${fg};text-decoration:none;border-radius:10px;">${esc(label)}</a>
 </td></tr></table>`;
 }
 
-export type LetterParams = {
+export type CampaignLayoutParams = {
   title: string;
   preheader?: string;
+  /** Hero headline (white on navy). */
+  heading: string;
+  /** Hero sub-line (plain text). */
+  lead?: string;
+  /** Main button, shown in the hero and again at the end of the body. */
+  cta?: { href: string; label: string };
   bodyHtml: string;
-  /** Who signs (plain text, may contain a line break). */
+  /** Who signs: first line is the name, the rest the role. */
   signature?: string | null;
   footerHtml?: string;
   unsubscribeUrl?: string | null;
 };
 
-export function letterLayout(params: LetterParams): string {
+export function campaignLayout(params: CampaignLayoutParams): string {
   const site = MARKET.siteUrl;
-  const pre = params.preheader ?? "";
-  const signature = params.signature?.trim()
-    ? `<p class="l-ink" style="margin:26px 0 0;font-size:16px;line-height:1.5;color:${LETTER_INK};">${esc(params.signature.trim()).replace(/\n/g, "<br/>")}</p>`
-    : "";
-  const unsubscribe = params.unsubscribeUrl
-    ? `<br/><a href="${esc(params.unsubscribeUrl)}" style="color:${LETTER_MUTED};text-decoration:underline;">Non voglio più ricevere queste email</a>`
-    : "";
+  const pre = params.preheader ?? params.lead ?? "";
+  const [signName = MARKET.brand, ...signRest] = (params.signature?.trim() || MARKET.brand).split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const initial = signName.charAt(0).toUpperCase();
+  const link = (href: string, label: string) => `<a href="${href}" style="color:${K.muted};text-decoration:none;">${label}</a>`;
+
+  const hero = `<tr><td class="k-hero-img" bgcolor="${C.navy}" style="${fixedBg(C.navy)}font-size:0;line-height:0;border-radius:16px 16px 0 0;">
+<a href="${esc(site)}" target="_blank"><img class="k-hero-img" src="${asset("campaign-hero.png")}" width="600" alt="${esc(MARKET.brand)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:16px 16px 0 0;background:${C.navy};color:#ffffff;font-family:${FONT};font-size:20px;font-weight:700;line-height:100px;text-indent:48px;" /></a>
+</td></tr>
+<tr><td class="k-pad" bgcolor="${C.navy}" style="${fixedBg(C.navy)}padding:6px 48px 46px;font-family:${FONT};">
+<h1 class="k-h1" style="margin:0;font-size:34px;line-height:1.15;font-weight:750;letter-spacing:-0.8px;color:#ffffff;">${esc(params.heading)}</h1>
+${params.lead ? `<p style="margin:14px 0 0;font-size:17px;line-height:1.55;color:${K.heroText};">${esc(params.lead)}</p>` : ""}
+${params.cta ? kButton(params.cta.href, params.cta.label, { onDark: true }) : ""}
+</td></tr>`;
+
+  const signature = `<tr><td class="k-body k-pad k-card" bgcolor="${K.body}" style="background:${K.body};padding:8px 48px 40px;border-radius:0 0 16px 16px;font-family:${FONT};">
+<table ${TABLE} width="100%"><tr><td class="k-line" style="border-top:1px solid ${K.line};padding-top:24px;">
+<table ${TABLE}><tr>
+<td width="40" valign="middle"><div class="k-avatar" style="width:40px;height:40px;border-radius:20px;${fixedBg(C.navy)}text-align:center;font-size:16px;line-height:40px;font-weight:700;color:#ffffff;">${esc(initial)}</div></td>
+<td valign="middle" style="padding-left:14px;"><div class="k-title" style="font-size:15px;font-weight:700;color:${C.navy};">${esc(signName)}</div>${signRest.length ? `<div class="k-muted" style="font-size:13.5px;color:${K.muted};margin-top:2px;">${signRest.map(esc).join(" · ")}</div>` : ""}</td>
+</tr></table>
+</td></tr></table>
+</td></tr>`;
 
   return `<!DOCTYPE html>
 <html lang="it" xmlns="http://www.w3.org/1999/xhtml">
@@ -391,22 +458,25 @@ export function letterLayout(params: LetterParams): string {
 <meta name="supported-color-schemes" content="light dark" />
 <meta name="x-apple-disable-message-reformatting" />
 <title>${esc(params.title)}</title>
-<style>${LETTER_CSS}</style>
+<style>${CAMPAIGN_CSS}</style>
 </head>
-<body class="l-page" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;">${esc(pre)}${"&#8199;&#65279;&#847; ".repeat(40)}</div>
-<table ${TABLE} width="100%" class="l-page" bgcolor="#ffffff" style="background:#ffffff;">
-<tr><td align="left" class="l-wrap" style="padding:40px 32px 48px;">
-<table ${TABLE} width="560" style="width:100%;max-width:560px;font-family:${LETTER_FONT};">
-<tr><td class="l-letterhead" style="padding:0 0 30px;">
-<a href="${esc(site)}" target="_blank" style="text-decoration:none;"><img src="${asset("badge.png")}" width="22" height="22" alt="" style="vertical-align:-5px;border:0;border-radius:5px;" />&nbsp;&nbsp;<span class="l-head" style="font-size:16px;font-weight:700;letter-spacing:-0.2px;color:${C.navy};">${esc(MARKET.brand)}</span></a>
+<body class="k-page" style="margin:0;padding:0;background:${K.page};-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${K.page};">${esc(pre)}${"&#8199;&#65279;&#847; ".repeat(40)}</div>
+<table ${TABLE} width="100%" class="k-page" bgcolor="${K.page}" style="background:${K.page};">
+<tr><td align="center" class="k-wrap" style="padding:36px 12px 28px;">
+<table ${TABLE} width="600" class="k-card" style="width:100%;max-width:600px;border-radius:16px;font-family:${FONT};">
+${hero}
+<tr><td class="k-body k-pad" bgcolor="${K.body}" style="background:${K.body};padding:40px 48px 8px;font-family:${FONT};text-align:left;">
+${params.bodyHtml}${params.cta ? kButton(params.cta.href, params.cta.label) : ""}
 </td></tr>
-<tr><td style="font-family:${LETTER_FONT};text-align:left;">
-${params.bodyHtml}${signature}
-</td></tr>
-<tr><td style="height:36px;line-height:36px;font-size:0;">&nbsp;</td></tr>
-<tr><td class="l-muted l-line" style="padding:18px 0 0;border-top:1px solid #ececf0;font-size:12.5px;line-height:1.6;color:${LETTER_MUTED};">
-${params.footerHtml ?? `<a href="${esc(site)}" style="color:${LETTER_MUTED};text-decoration:none;">${esc(MARKET.domain)}</a>`}${unsubscribe}
+${signature}
+</table>
+<table ${TABLE} width="600" style="width:100%;max-width:600px;font-family:${FONT};">
+<tr><td class="k-muted k-pad" align="center" style="padding:28px 40px 8px;font-size:12.5px;line-height:1.7;color:${K.muted};text-align:center;">
+<p style="margin:0 0 10px;"><img src="${asset("badge.png")}" width="20" height="20" alt="${esc(MARKET.brand)}" style="display:inline-block;border:0;border-radius:5px;" /></p>
+<p style="margin:0 0 10px;">${link(`${site}/dashboard`, "Dashboard")}&nbsp;&nbsp;·&nbsp;&nbsp;${link(`${site}/blog`, "Guide")}&nbsp;&nbsp;·&nbsp;&nbsp;${link(`mailto:${MARKET.supportEmail}`, "Supporto")}</p>
+${params.footerHtml ? `<p style="margin:0 0 10px;">${params.footerHtml}</p>` : ""}
+${params.unsubscribeUrl ? `<p style="margin:0;"><a href="${esc(params.unsubscribeUrl)}" style="color:${K.muted};text-decoration:underline;">Non voglio più ricevere queste email</a></p>` : ""}
 </td></tr>
 </table>
 </td></tr>
