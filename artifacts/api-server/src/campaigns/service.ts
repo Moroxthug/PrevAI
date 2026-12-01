@@ -63,6 +63,7 @@ export const campaignContentSchema = z.object({
   lead: z.string().max(500).optional(),
   blocks: z.array(block).max(30),
   cta: z.object({ label: z.string().min(1).max(60), href: url }).optional(),
+  signature: z.string().max(120).optional(),
 });
 
 export const campaignInputSchema = z.object({

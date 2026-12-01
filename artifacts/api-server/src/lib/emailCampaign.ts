@@ -10,7 +10,7 @@
 // should also set the List-Unsubscribe headers (see campaignHeaders()).
 
 import { MARKET } from "@workspace/config";
-import { layout, p, h2, button, callout, checklist, featureGrid, image, quote, divider, infoTable, esc, type Tone } from "./emailLayout.js";
+import { letterLayout, lp, letterList, letterButton, image, divider, infoTable, esc, type Tone } from "./emailLayout.js";
 
 /** A price list: what PrevAI produces, shown as an example. Last row is the total. */
 export type PricesBlock = { type: "prices"; title: string; note?: string; rows: Array<{ label: string; value: string }>; total?: { label: string; value: string } };
@@ -37,6 +37,8 @@ export type CampaignContent = {
   blocks: CampaignBlock[];
   /** Main call to action, rendered after the blocks. */
   cta?: { label: string; href: string };
+  /** Who signs the letter, e.g. "Youssef\nPrevAI". Missing = "PrevAI". */
+  signature?: string;
   /** Personalisation: "Ciao {nome}," is added at the top when given. */
   firstName?: string | null;
 };
@@ -62,6 +64,8 @@ export function withUtm(href: string, campaign: string): string {
   }
 }
 
+// Every block is drawn the way a person would write it in a plain email: no
+// icons, no tinted boxes, no coloured accents. Only numbers (prices) get a panel.
 function renderBlock(b: CampaignBlock, utm: (h: string) => string): string {
   switch (b.type) {
     case "text":
@@ -69,22 +73,23 @@ function renderBlock(b: CampaignBlock, utm: (h: string) => string): string {
         .replace(/\r/g, "")
         .trim()
         .split(/\n{2,}/)
-        .map((para) => p(inline(para)))
+        .map((para) => lp(inline(para)))
         .join("");
     case "heading":
-      return h2(b.text);
+      return `<p class="l-head" style="margin:28px 0 10px;font-size:17px;line-height:1.4;font-weight:700;color:#101031;">${esc(b.text)}</p>`;
     case "image":
-      return image(b.src, b.alt, { href: b.href ? utm(b.href) : undefined });
+      return image(b.src, b.alt, { href: b.href ? utm(b.href) : undefined, radius: 6 });
     case "checklist":
-      return checklist(b.items.map(inline));
+      return letterList(b.items.map(inline));
     case "features":
-      return featureGrid(b.items.map((it) => ({ title: it.title, html: inline(it.text) })));
+      return letterList(b.items.map((it) => `<strong>${esc(it.title)}</strong> — ${inline(it.text)}`));
     case "callout":
-      return callout(inline(b.text), b.tone);
+      // `tone` is kept in the data for older campaigns; a letter just says it plainly.
+      return lp(`<strong>${inline(b.text)}</strong>`);
     case "quote":
-      return quote(b.text, b.author);
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 18px;"><tr><td class="l-panel l-ink" bgcolor="#f5f5f7" style="padding:14px 18px;background:#f5f5f7;border-radius:6px;font-size:15.5px;line-height:1.6;font-style:italic;color:#1f2028;">${inline(b.text)}${b.author ? `<div class="l-muted" style="margin-top:6px;font-style:normal;font-size:13px;color:#80818c;">${esc(b.author)}</div>` : ""}</td></tr></table>`;
     case "button":
-      return button(utm(b.href), b.label, { variant: b.variant });
+      return letterButton(utm(b.href), b.label);
     case "divider":
       return divider();
     case "prices":
@@ -115,13 +120,19 @@ export const EXAMPLE_PRICES: PricesBlock = {
 
 export function buildCampaignEmail(content: CampaignContent, opts: { unsubscribeUrl: string; campaignId: string; senderIdentity?: string | null }): string {
   const utm = (h: string) => withUtm(h, opts.campaignId);
-  const hello = content.firstName ? p(`Ciao ${esc(content.firstName)},`) : "";
-  return layout({
+  const title = `<p class="l-head" style="margin:0 0 22px;font-size:21px;line-height:1.35;font-weight:700;letter-spacing:-0.2px;color:#101031;">${esc(content.heading)}</p>`;
+  const hello = lp(content.firstName ? `Ciao ${esc(content.firstName)},` : "Ciao,");
+  return letterLayout({
     title: content.subject,
     preheader: content.preheader,
-    heading: content.heading,
-    bodyHtml: hello + (content.lead ? p(esc(content.lead), { lead: true }) : "") + content.blocks.map((b) => renderBlock(b, utm)).join("") + (content.cta ? button(utm(content.cta.href), content.cta.label) : ""),
-    footerHtml: `Ricevi questa email perché hai un account ${MARKET.brand}. Ti scriviamo solo per novità sul servizio che usi.${opts.senderIdentity ? `<br/>${esc(opts.senderIdentity)}` : ""}`,
+    bodyHtml:
+      title +
+      hello +
+      (content.lead ? lp(inline(content.lead)) : "") +
+      content.blocks.map((b) => renderBlock(b, utm)).join("") +
+      (content.cta ? letterButton(utm(content.cta.href), content.cta.label) : ""),
+    signature: content.signature?.trim() || MARKET.brand,
+    footerHtml: `Ti scriviamo perché hai un account ${MARKET.brand}.${opts.senderIdentity ? ` ${esc(opts.senderIdentity)}` : ""}`,
     unsubscribeUrl: opts.unsubscribeUrl,
   });
 }
@@ -139,31 +150,34 @@ export function campaignHeaders(unsubscribeUrl: string): Record<string, string> 
 export const CAMPAIGN_EXAMPLES: Record<string, CampaignContent> = {
   /** For people who registered but haven't made a quote yet. */
   attivazione: {
-    subject: "Il tuo primo preventivo in 60 secondi",
-    preheader: "Scrivi il lavoro come lo diresti al cliente: al resto pensa PrevAI.",
-    heading: "Una frase. Un preventivo pronto.",
-    lead: "Hai creato l'account ma non ancora il primo preventivo. Ti mostriamo quanto poco serve.",
+    subject: "Il tuo primo preventivo",
+    preheader: "Una riga scritta come la diresti a un collega basta per partire.",
+    heading: "Prova con un lavoro vero",
+    lead: "hai aperto l'account su PrevAI ma non hai ancora fatto un preventivo. Ti faccio vedere quanto poco serve.",
     blocks: [
-      { type: "text", text: "Scrivi il lavoro come lo diresti a un collega:" },
+      { type: "text", text: "Scrivi il lavoro come lo spiegheresti a un collega, per esempio:" },
       { type: "quote", text: EXAMPLE_PROMPT },
-      { type: "text", text: "PrevAI lo trasforma in voci, quantità e prezzi:" },
+      { type: "text", text: "PrevAI lo divide in voci con quantità e prezzi, più o meno così:" },
       EXAMPLE_PRICES,
-      { type: "text", text: "Lo rivedi, cambi quello che vuoi e lo mandi al cliente come PDF con il tuo logo o come link da accettare online." },
+      { type: "text", text: "Poi sistemi quello che non ti torna e lo mandi al cliente: PDF con il tuo logo o link da accettare online." },
     ],
-    cta: { label: "Crea il primo preventivo", href: `${MARKET.siteUrl}/dashboard` },
+    cta: { label: "Apri PrevAI", href: `${MARKET.siteUrl}/dashboard` },
+    signature: "Youssef\nPrevAI",
   },
   /** Product news. */
   novita: {
-    subject: "Novità di novembre su PrevAI",
-    preheader: "Contratti firmati online, area clienti e solleciti automatici.",
-    heading: "Cosa c'è di nuovo questo mese",
+    subject: "Due cose nuove su PrevAI",
+    preheader: "Contratti firmati online e un'area dove il cliente trova tutto.",
+    heading: "Cosa abbiamo aggiunto questo mese",
+    lead: "due novità che ci avete chiesto in tanti.",
     blocks: [
       { type: "heading", text: "Contratti con firma online" },
-      { type: "text", text: "Dal preventivo accettato al contratto firmato in due clic, con codice di verifica e certificato di firma." },
+      { type: "text", text: "Quando il cliente accetta il preventivo, il contratto parte da lì: lo firma dal telefono con un codice che gli arriva via email." },
       { type: "heading", text: "Area clienti" },
-      { type: "text", text: "Preventivi, fatture, foto del cantiere e messaggi: il tuo cliente trova tutto in un posto." },
-      { type: "callout", text: "**Suggerimento:** attiva i solleciti automatici in Impostazioni → Automazioni.", tone: "brand" },
+      { type: "text", text: "Preventivi, fatture, foto del cantiere e messaggi in un posto solo, così il cliente smette di chiederti le cose su WhatsApp." },
+      { type: "text", text: "Se vuoi che i solleciti partano da soli, li trovi in Impostazioni → Automazioni." },
     ],
-    cta: { label: "Scopri le novità", href: `${MARKET.siteUrl}/dashboard` },
+    cta: { label: "Apri PrevAI", href: `${MARKET.siteUrl}/dashboard` },
+    signature: "Youssef\nPrevAI",
   },
 };

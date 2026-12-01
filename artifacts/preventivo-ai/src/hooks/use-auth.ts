@@ -10,6 +10,7 @@ type AuthUser = {
   image?: string | null;
   /** Set by better-auth's twoFactor plugin once TOTP is verified (A-0 gate reads it). */
   twoFactorEnabled?: boolean;
+  emailVerified?: boolean;
 };
 
 export function useAuth() {
@@ -44,15 +45,22 @@ export function useAuth() {
 }
 
 export function useRequireAuth() {
-  const { isLoaded, isSignedIn, isError } = useAuth();
+  const { isLoaded, isSignedIn, isError, user } = useAuth();
   const [, navigate] = useLocation();
+  // Only a live session that says "not verified" counts (the offline profile has no flag).
+  const unverified = isLoaded && isSignedIn && user?.emailVerified === false;
 
   useEffect(() => {
+    if (unverified) {
+      // No dashboard without a verified email: drop the session, the sign-in page explains and resends the link.
+      void authClient.signOut().finally(() => navigate("/sign-in?verifica=1"));
+      return;
+    }
     // A failed session check is not a sign-out — don't bounce to /sign-in on an outage.
     if (isLoaded && !isSignedIn && !isError) {
       navigate("/sign-in");
     }
-  }, [isLoaded, isSignedIn, isError, navigate]);
+  }, [isLoaded, isSignedIn, isError, unverified, navigate]);
 
-  return { isLoaded, isSignedIn };
+  return { isLoaded, isSignedIn: isSignedIn && !unverified };
 }

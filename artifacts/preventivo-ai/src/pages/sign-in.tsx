@@ -25,7 +25,8 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // ?verifica=1: the dashboard sent back someone whose email is not verified yet.
+  const [error, setError] = useState<string | null>(() => (new URLSearchParams(search).get("verifica") === "1" ? t("signIn.verifyFirst") : null));
 
   const [resetMode, setResetMode] = useState(false);
   const [resetEmail, setResetEmail] = useState("");

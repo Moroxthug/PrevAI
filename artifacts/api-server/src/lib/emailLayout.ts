@@ -300,6 +300,121 @@ function headerHtml(brand: LayoutBrand): string {
 </td></tr>`;
 }
 
+// ── Letter layout (campaigns) ───────────────────────────────────────────────
+//
+// Marketing to our own users reads like a note from a person, not a product
+// banner: white page, no card, small logo, normal paragraphs, one plain button,
+// a signature, a quiet footer. What made the old campaign look machine-made
+// was the kit (tick bubbles, tinted boxes, purple arrow button, rounded card),
+// so none of it is used here.
+
+const LETTER_CSS = `
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+@media (prefers-color-scheme: dark) {
+  .l-page, body { background:#121214 !important; }
+  .l-ink, .l-ink a { color:#e6e6ea !important; }
+  .l-head { color:#f4f4f8 !important; }
+  .l-muted, .l-muted a { color:#8e8e98 !important; }
+  .l-line { border-color:#2c2c33 !important; }
+  .l-panel { background:#1c1c21 !important; }
+  .l-btn td { background:#ececf3 !important; background-image:none !important; }
+  .l-btn a { color:#101031 !important; }
+  .e-panel { background:#1c1c21 !important; }
+  .e-title { color:#f4f4f8 !important; }
+  .e-muted { color:#8e8e98 !important; }
+  .e-line { border-color:#2c2c33 !important; }
+  .e-accent { color:#b69cff !important; }
+}
+[data-ogsc] .l-ink { color:#e6e6ea !important; }
+[data-ogsc] .l-head { color:#f4f4f8 !important; }
+[data-ogsc] .l-muted { color:#8e8e98 !important; }
+[data-ogsb] .l-page { background:#121214 !important; }
+@media only screen and (max-width:620px) {
+  .l-wrap { padding:28px 22px 36px !important; }
+  .l-btn a { display:block !important; text-align:center !important; }
+}
+a { color:${C.navy}; }
+`;
+
+const LETTER_INK = "#1f2028";
+const LETTER_MUTED = "#80818c";
+const LETTER_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+/** Letter paragraph. */
+export function lp(html: string): string {
+  return `<p class="l-ink" style="margin:0 0 18px;font-size:16px;line-height:1.65;color:${LETTER_INK};">${html}</p>`;
+}
+
+/** Plain list, the way a person types one: a dash per line, no icons. `items` are HTML. */
+export function letterList(items: string[]): string {
+  const rows = items
+    .map((html) => `<tr><td width="18" valign="top" class="l-ink" style="padding:0 0 8px;font-size:16px;line-height:1.65;color:${LETTER_INK};">–</td><td class="l-ink" style="padding:0 0 8px;font-size:16px;line-height:1.65;color:${LETTER_INK};">${html}</td></tr>`)
+    .join("");
+  return `<table ${TABLE} width="100%" style="margin:0 0 18px;">${rows}</table>`;
+}
+
+/** One understated button: navy, square-ish, no arrow. Fixed colour so the Gmail app can't invert it. */
+export function letterButton(href: string, label: string): string {
+  return `<table ${TABLE} class="l-btn" style="margin:8px 0 26px;">
+<tr><td bgcolor="${C.navy}" style="border-radius:6px;${fixedBg(C.navy)}">
+<a href="${esc(href)}" target="_blank" style="display:inline-block;padding:13px 22px;font-family:${LETTER_FONT};font-size:15px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(label)}</a>
+</td></tr></table>`;
+}
+
+export type LetterParams = {
+  title: string;
+  preheader?: string;
+  bodyHtml: string;
+  /** Who signs (plain text, may contain a line break). */
+  signature?: string | null;
+  footerHtml?: string;
+  unsubscribeUrl?: string | null;
+};
+
+export function letterLayout(params: LetterParams): string {
+  const site = MARKET.siteUrl;
+  const pre = params.preheader ?? "";
+  const signature = params.signature?.trim()
+    ? `<p class="l-ink" style="margin:26px 0 0;font-size:16px;line-height:1.5;color:${LETTER_INK};">${esc(params.signature.trim()).replace(/\n/g, "<br/>")}</p>`
+    : "";
+  const unsubscribe = params.unsubscribeUrl
+    ? `<br/><a href="${esc(params.unsubscribeUrl)}" style="color:${LETTER_MUTED};text-decoration:underline;">Non voglio più ricevere queste email</a>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="it" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="color-scheme" content="light dark" />
+<meta name="supported-color-schemes" content="light dark" />
+<meta name="x-apple-disable-message-reformatting" />
+<title>${esc(params.title)}</title>
+<style>${LETTER_CSS}</style>
+</head>
+<body class="l-page" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#ffffff;">${esc(pre)}${"&#8199;&#65279;&#847; ".repeat(40)}</div>
+<table ${TABLE} width="100%" class="l-page" bgcolor="#ffffff" style="background:#ffffff;">
+<tr><td align="left" class="l-wrap" style="padding:40px 32px 48px;">
+<table ${TABLE} width="560" style="width:100%;max-width:560px;font-family:${LETTER_FONT};">
+<tr><td class="l-letterhead" style="padding:0 0 30px;">
+<a href="${esc(site)}" target="_blank" style="text-decoration:none;"><img src="${asset("badge.png")}" width="22" height="22" alt="" style="vertical-align:-5px;border:0;border-radius:5px;" />&nbsp;&nbsp;<span class="l-head" style="font-size:16px;font-weight:700;letter-spacing:-0.2px;color:${C.navy};">${esc(MARKET.brand)}</span></a>
+</td></tr>
+<tr><td style="font-family:${LETTER_FONT};text-align:left;">
+${params.bodyHtml}${signature}
+</td></tr>
+<tr><td style="height:36px;line-height:36px;font-size:0;">&nbsp;</td></tr>
+<tr><td class="l-muted l-line" style="padding:18px 0 0;border-top:1px solid #ececf0;font-size:12.5px;line-height:1.6;color:${LETTER_MUTED};">
+${params.footerHtml ?? `<a href="${esc(site)}" style="color:${LETTER_MUTED};text-decoration:none;">${esc(MARKET.domain)}</a>`}${unsubscribe}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
 export function layout(params: LayoutParams): string {
   const brand = params.brand ?? { kind: "prevai" };
   const pre = params.preheader ?? params.lead ?? "";

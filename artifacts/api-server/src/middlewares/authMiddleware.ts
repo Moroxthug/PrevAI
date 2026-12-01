@@ -93,6 +93,7 @@ async function orgRequiresTwoFactor(orgId: string): Promise<boolean> {
 const TWO_FACTOR_EXEMPT = new Set(["GET /api/security/policy", "GET /api/business-profile", "GET /api/team/orgs", "POST /api/team/switch"]);
 
 const TWO_FACTOR_REQUIRED_ERROR = "two_factor_required";
+export const EMAIL_NOT_VERIFIED_ERROR = "email_not_verified";
 const TWO_FACTOR_REQUIRED_MESSAGE = "Questa organizzazione richiede la verifica in due passaggi. Attivala in Impostazioni → Sicurezza.";
 
 export async function requireAuth<P = Record<string, string>>(req: Request<P>, res: Response, next: NextFunction): Promise<void> {
@@ -100,6 +101,12 @@ export async function requireAuth<P = Record<string, string>>(req: Request<P>, r
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) {
       res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    // Sign-in already refuses unverified accounts (requireEmailVerification); this is the
+    // safety net for any session that exists anyway (old ones, future sign-in paths).
+    if (!session.user.emailVerified) {
+      res.status(403).json({ error: EMAIL_NOT_VERIFIED_ERROR, message: "Verifica la tua email per usare PrevAI: ti abbiamo mandato il link quando ti sei registrato." });
       return;
     }
     const cookieOrgId = readCookie(req, ACTIVE_ORG_COOKIE) ?? (typeof req.headers[ACTIVE_ORG_HEADER] === "string" ? (req.headers[ACTIVE_ORG_HEADER] as string) || null : null);

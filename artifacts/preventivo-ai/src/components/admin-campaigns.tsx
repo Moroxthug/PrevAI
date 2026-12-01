@@ -25,6 +25,8 @@ type Content = {
   lead?: string;
   blocks: Block[];
   cta?: { label: string; href: string };
+  /** Who signs the letter (empty = "PrevAI"). */
+  signature?: string;
 };
 type Campaign = {
   id: string;
@@ -110,6 +112,7 @@ function clean(c: Content): Content {
   const out: Content = { subject: c.subject.trim(), preheader: c.preheader.trim(), heading: c.heading.trim(), blocks: c.blocks };
   if (c.lead?.trim()) out.lead = c.lead.trim();
   if (c.cta?.label.trim() && c.cta.href.trim()) out.cta = { label: c.cta.label.trim(), href: c.cta.href.trim() };
+  if (c.signature?.trim()) out.signature = c.signature.trim();
   out.blocks = c.blocks
     .map((b) => (b.type === "checklist" ? { ...b, items: b.items.map((i) => i.trim()).filter(Boolean) } : b.type === "features" ? { ...b, items: b.items.filter((i) => i.title.trim()) } : b.type === "image" && !b.href ? { type: b.type, src: b.src, alt: b.alt } : b.type === "prices" ? cleanPrices(b) : b))
     .filter((b) => !("text" in b) || b.text.trim() !== "");
@@ -449,6 +452,11 @@ function Editor(props: {
           <Field label="Link">
             <input className={input} value={c.cta?.href ?? ""} onChange={(e) => setContent({ cta: { label: c.cta?.label ?? "", href: e.target.value } })} />
           </Field>
+          <div className="col-span-2">
+            <Field label="Firma" hint="Chi firma l'email, una riga per riga (es. Youssef, a capo, PrevAI). Vuota = PrevAI.">
+              <textarea className={input} rows={2} maxLength={120} value={c.signature ?? ""} onChange={(e) => setContent({ signature: e.target.value })} />
+            </Field>
+          </div>
         </fieldset>
 
         <div className="sticky bottom-3 bg-white/95 backdrop-blur rounded-2xl border border-slate-200 p-3 shadow-lg space-y-2">

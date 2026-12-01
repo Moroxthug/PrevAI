@@ -348,6 +348,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     return null;
   }
 
+  // No dashboard without a verified email (the API refuses too: 403 email_not_verified).
+  // The offline profile carries no flag, so only a live session saying `false` counts.
+  if ((user as { emailVerified?: boolean } | null)?.emailVerified === false) {
+    void authClient.signOut().finally(() => { window.location.href = "/sign-in?verifica=1"; });
+    return null;
+  }
+
   // PREZZI-2: con quattro piani "Pro o superiore" non basta più: ogni voce chiede la sua funzione
   // (Clienti ha listino e contratti ma non i cantieri). Prima che il profilo arrivi vale il piano.
   const navAllowed = (item: { proOnly?: boolean; feature?: ProductFeature }) =>
