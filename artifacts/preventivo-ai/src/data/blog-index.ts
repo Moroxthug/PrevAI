@@ -82,13 +82,13 @@ const BLOG_INDEX_BASE: BlogArticleMeta[] = [
   },
   {
     slug: "quanto-costa-impianto-elettrico",
-    title: "Quanto costa rifare l'impianto elettrico nel 2026: prezzi al mq, per punto e per casa",
-    seoTitle: "Quanto costa rifare l'impianto elettrico: prezzi 2026",
-    metaDescription: "Costo impianto elettrico casa nel 2026: 70–120 € al mq per il rifacimento, prezzo per punto luce, quadro e tracce. Esempio di preventivo per 60 mq e bonus 50%.",
+    title: "Quanto costa rifare l'impianto elettrico nel 2026: costo al mq, per punto e per casa",
+    seoTitle: "Costo impianto elettrico 2026: 70–120 €/mq, prezzi per casa",
+    metaDescription: "Costo impianto elettrico casa 2026: 70 mq 4.500–8.000 €, 100 mq 7.000–13.000 €. Prezzi per punto luce, tracce al metro, quadro ed esempio di preventivo.",
     category: "Prezzi",
     publishedAt: "2026-05-05",
-    updatedAt: "2026-10-21",
-    readingTimeMin: 8,
+    updatedAt: "2026-12-04",
+    readingTimeMin: 9,
     relatedSectors: ["elettricista"],
   },
   {

@@ -382,6 +382,17 @@ const BLOG_CONTENT: Record<string, string> = {
 </table>
 <p>Gli importi sono IVA esclusa e comprendono quadro, linee, punti, impianto di terra e certificazione. Le opere murarie (tracce e ripristino dell'intonaco) possono essere comprese o a parte: valgono da 1.000 a 2.500 € in un appartamento medio, ed è la prima cosa da verificare quando si confrontano due preventivi. Nelle grandi città del Nord (Milano, Monza, Como, Bergamo) i prezzi stanno di solito nella metà alta delle fasce.</p>
 
+<h2>Costo dell'impianto elettrico per metratura</h2>
+<p>Gli stessi valori, casa per casa, per un rifacimento completo sottotraccia con quadro nuovo (IVA esclusa):</p>
+<ul>
+  <li><strong>Casa di 50 mq</strong>: 3.000–5.500 €, con 25–35 punti;</li>
+  <li><strong>Casa di 70 mq</strong>: 4.500–8.000 €, con 35–45 punti;</li>
+  <li><strong>Casa di 80 mq</strong>: 5.500–10.000 €, con 45–60 punti;</li>
+  <li><strong>Casa di 100 mq</strong>: 7.000–13.000 €, con 60–80 punti;</li>
+  <li><strong>Casa di 150 mq o villa</strong>: 12.000–20.000 € e oltre, con 90 punti o più.</li>
+</ul>
+<p>Per la metratura conta meno il numero di stanze che il numero di punti: una cucina con piano a induzione, forno e lavastoviglie richiede tre linee dedicate, un soggiorno con TV, dati e luci deviate ne richiede molte più di una camera. Per stimare il tuo caso conta i punti stanza per stanza e usa i prezzi per punto qui sotto.</p>
+
 <h2>Prezzo per punto luce e per presa</h2>
 <p>Gli elettricisti ragionano a punto: un punto comprende tubo corrugato, cavo, scatola, frutto, placca e la manodopera di posa e collegamento.</p>
 <ul>
@@ -392,6 +403,16 @@ const BLOG_CONTENT: Record<string, string> = {
   <li><strong>Aggiunta di un singolo punto</strong> su un impianto esistente: 80–150 €, perché tracce, uscita e chiamata pesano su un lavoro piccolo</li>
 </ul>
 <p>Il prezzo per punto sale con placche di design, domotica e cablaggi lunghi, e scende quando i tubi esistenti sono integri e i cavi nuovi si possono sfilare e reinfilare senza rompere i muri.</p>
+
+<h2>Quanto costano le tracce al metro</h2>
+<p>Le opere murarie sono la voce che cambia di più tra un preventivo e l'altro. Prezzi indicativi per metro lineare, IVA esclusa:</p>
+<ul>
+  <li><strong>Traccia in laterizio o forati</strong>, con scanalatrice, posa del corrugato e chiusura con malta: 8–15 € al metro;</li>
+  <li><strong>Traccia in muratura piena, pietra o cemento</strong>: 15–30 € al metro, con tempi e polvere maggiori;</li>
+  <li><strong>Traccia a pavimento</strong> per linee che attraversano le stanze: 15–25 € al metro, più il ripristino del pavimento;</li>
+  <li><strong>Ripristino dell'intonaco e rasatura</strong> lungo le tracce: spesso a corpo; la tinteggiatura delle pareti è quasi sempre esclusa.</li>
+</ul>
+<p>In un appartamento medio le tracce valgono 1.000–2.500 € in tutto. Prima di confrontare due offerte controlla che entrambe comprendano chiusura e ripristino, e chi pitturerà dopo. Per il ripristino vedi <a href="/blog/quanto-costa-rasatura-pareti/">quanto costa la rasatura delle pareti</a> e il <a href="/strumenti/calcolo-pittura-pareti/">calcolatore dei mq da pitturare</a>.</p>
 
 <h2>Il quadro elettrico e le altre voci fisse</h2>
 <ul>
@@ -436,6 +457,10 @@ const BLOG_CONTENT: Record<string, string> = {
   <li>si ristruttura comunque: con i muri aperti la differenza di costo è minima.</li>
 </ul>
 
+<h2>Rifare l'impianto elettrico senza rompere i muri: quanto costa</h2>
+<p>Se i tubi corrugati esistenti sono integri e abbastanza larghi, l'elettricista sfila i cavi vecchi e infila quelli nuovi, sostituisce frutti, placche e quadro e aggiunge solo le tracce che mancano. Per un appartamento di 80 mq si spende indicativamente <strong>4.000–6.000 €</strong> invece di 5.500–10.000 €, con meno polvere e tempi più brevi (2–4 giorni).</p>
+<p>Non sempre si può fare: negli impianti degli anni '60 e '70 i cavi sono spesso posati senza tubo o in tubi rigidi ostruiti, e manca il conduttore di terra. In quei casi le alternative sono le canaline a vista o i battiscopa passacavi, che costano il 20–40% in meno delle tracce ma si vedono. Una verifica preliminare dell'elettricista, con la prova di sfilaggio su un paio di linee, dice quale strada è possibile prima di firmare il preventivo.</p>
+
 <h2>Cosa fa salire o scendere il prezzo</h2>
 <h3>Tracce a muro o canaline</h3>
 <p>Le tracce nascondono i cavi ma richiedono demolizione, posa del corrugato e ripristino dell'intonaco. Un impianto a vista in canalina o sotto battiscopa costa il 20–40% in meno ed è indicato per cantine, garage, locali tecnici o quando non si vogliono lavori di muratura.</p>
@@ -450,7 +475,7 @@ const BLOG_CONTENT: Record<string, string> = {
 <p>Per capannoni e laboratori l'impianto è di solito a vista, in canalina o passerella, con quadri di distribuzione e linee di forza motrice. I valori indicativi vanno da <strong>30 a 70 € al mq</strong> per illuminazione e prese di servizio, e salgono molto con linee per macchinari, rifasamento e quadri dedicati: in questi casi serve un progetto, obbligatorio oltre le soglie del D.M. 37/2008, e il preventivo va fatto voce per voce.</p>
 
 <h2>Bonus e IVA nel 2026</h2>
-<p>Il rifacimento dell'impianto elettrico rientra nella <strong>detrazione per ristrutturazioni</strong>: nel 2026 è del 50% sull'abitazione principale e del 36% sulle altre abitazioni, con un tetto di spesa di 96.000 € per unità e recupero in 10 rate annuali. Servono il bonifico parlante e le fatture intestate a chi detrae. L'IVA è di norma al 10% per i lavori di manutenzione sulle abitazioni. Le regole cambiano spesso: verificate sempre con il commercialista prima di iniziare.</p>
+<p>Il rifacimento dell'impianto elettrico rientra nella <strong>detrazione per ristrutturazioni</strong>: nel 2026 è del 50% sull'abitazione principale e del 36% sulle altre abitazioni, con un tetto di spesa di 96.000 € per unità e recupero in 10 rate annuali. Servono il bonifico parlante e le fatture intestate a chi detrae. L'IVA è di norma al 10% per i lavori di manutenzione sulle abitazioni (calcolo nel <a href="/strumenti/calcolo-iva-lavori-edili/">calcolatore dell'IVA sui lavori edili</a>); se il cliente paga con bonifico parlante la banca trattiene l'11% all'impresa, vedi <a href="/blog/bonifico-parlante-ritenuta-artigiani/">bonifico parlante e ritenuta</a>. Le regole cambiano spesso: verificate sempre con il commercialista prima di iniziare.</p>
 
 <h2>Cosa controllare nel preventivo dell'elettricista</h2>
 <ul>
@@ -465,7 +490,9 @@ const BLOG_CONTENT: Record<string, string> = {
 
 <h2>Domande frequenti</h2>
 <h3>Quanto costa rifare l'impianto elettrico di una casa di 100 mq?</h3>
-<p>Tra 7.000 e 12.000 € IVA esclusa per un rifacimento completo sottotraccia con quadro nuovo e 60–80 punti. Con opere murarie a parte, aggiungete 1.500–2.500 €.</p>
+<p>Tra 7.000 e 13.000 € IVA esclusa per un rifacimento completo sottotraccia con quadro nuovo e 60–80 punti. Se le opere murarie sono a parte, aggiungete 1.500–2.500 €.</p>
+<h3>Quanto costa rifare l'impianto elettrico di una casa degli anni '70?</h3>
+<p>Di solito va rifatto per intero: cavi senza tubo o in tela, niente terra né differenziale. Valgono i prezzi del rifacimento completo con tracce, 70–120 € al mq; difficilmente si può sfilare e reinfilare. Conviene farlo insieme agli altri lavori di ristrutturazione, quando i muri sono già aperti.</p>
 <h3>Si può rifare l'impianto senza rompere i muri?</h3>
 <p>Sì, se i tubi corrugati esistenti sono integri: i cavi vecchi si sfilano e si infilano quelli nuovi. In alternativa si usano canaline o battiscopa passacavi. In entrambi i casi si risparmia il 20–40%.</p>
 <h3>Quanto tempo ci vuole?</h3>
