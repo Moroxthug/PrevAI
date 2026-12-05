@@ -326,10 +326,11 @@ const BLOG_INDEX_BASE: BlogArticleMeta[] = [
     title: "Costo posa piastrelle bagno e cucina 2026: guida ai prezzi",
     // Report traffico 9/11/2026: 7,8k impressioni in 8ª posizione ma CTR 0,6%.
     // Il prezzo al mq nel titolo risponde subito a "prezzo posa piastrelle 30x30".
-    seoTitle: "Prezzo posa piastrelle al mq 2026: da 15 €/mq",
-    metaDescription: "Posa piastrelle 2026: pavimento 15–28 €/mq (gres 30x30 o 60x60), rivestimento bagno 20–38 €/mq, mosaico 50–90 €/mq. Più rimozione, impermeabilizzazione e fughe: tutte le voci.",
+    seoTitle: "Prezzo posa piastrelle 30x30 e 60x60: 15–28 €/mq (2026)",
+    metaDescription: "Posa piastrelle 2026: pavimento 30x30 o 60x60 15–28 €/mq, rivestimento bagno 20–38 €/mq, mosaico 50–90 €/mq. Rimozione, impermeabilizzazione e materiali.",
     category: "Prezzi",
     publishedAt: "2026-04-07",
+    updatedAt: "2026-12-04",
     readingTimeMin: 6,
     relatedSectors: ["piastrellista","ristrutturazione","pavimentista"],
   },
@@ -356,9 +357,11 @@ const BLOG_INDEX_BASE: BlogArticleMeta[] = [
   {
     slug: "prezzi-muratore-lavori-edilizi",
     title: "Prezzi muratore 2026: costi per i lavori edilizi più comuni",
-    metaDescription: "Prezzi muratore 2026: costo orario, demolizione tramezzi, intonaco, massetto, rasatura pareti. Differenze regionali e come verificare la congruità del preventivo. Guida completa.",
+    seoTitle: "Costo muratore all'ora 2026: 25–65 €, al giorno e al mq",
+    metaDescription: "Quanto costa un muratore nel 2026: 25–50 €/ora l'artigiano (45–65 al Nord), 200–400 € al giorno, prezzi al mq per demolizioni, tramezzi, intonaco e massetto.",
     category: "Prezzi",
     publishedAt: "2026-04-11",
+    updatedAt: "2026-12-04",
     readingTimeMin: 6,
     relatedSectors: ["muratore","edilizia","ristrutturazione"],
   },
@@ -532,10 +535,11 @@ const BLOG_INDEX_BASE: BlogArticleMeta[] = [
     title: "Quanto guadagna un elettricista in Italia nel 2026: dati e prospettive",
     // Report traffico 9/11/2026: posizione 6,6 ma CTR 0,5%. Le cifre nel
     // titolo e nella descrizione sono quelle dell'articolo.
-    seoTitle: "Quanto guadagna un elettricista: da 1.700 a 5.000 € al mese",
-    metaDescription: "Elettricista dipendente (livello 5): circa 1.700 € netti al mese. Autonomo al Nord: 3.500–5.000 € netti al mese, 55–85 €/ora a Milano e Torino. Dati 2026 per zona e specializzazione.",
+    seoTitle: "Quanto guadagna un elettricista: stipendio per livello 2026",
+    metaDescription: "Stipendio elettricista 2026: livello 5 1.650–1.850 € lordi al mese, livello 6 1.900–2.200 €. In proprio al Nord 3.500–5.000 € netti al mese. Tariffe orarie per città.",
     category: "Professioni",
     publishedAt: "2026-04-30",
+    updatedAt: "2026-12-04",
     readingTimeMin: 6,
     relatedSectors: ["elettricista"],
   },

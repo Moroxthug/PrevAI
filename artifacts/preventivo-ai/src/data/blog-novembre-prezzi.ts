@@ -344,6 +344,7 @@ export const BLOG_NOVEMBRE_PREZZI: Record<string, string> = {
 
   "quanto-costa-smaltimento-macerie": `
 <p>Smaltire le macerie di un cantiere nel 2026 costa <strong>80–150 € per un big bag da 1 mc</strong> ritirato, <strong>300–700 € per un cassone scarrabile</strong> da 6–10 mc (noleggio, trasporto e conferimento di inerti puliti), oppure <strong>15–40 € a tonnellata</strong> se si porta il materiale all'impianto in proprio. I rifiuti misti, il cartongesso e soprattutto l'amianto costano molto di più. Ecco i prezzi, le regole e come scriverlo nel preventivo.</p>
+<p>Chi cerca il costo al kg: 15–40 € a tonnellata corrispondono a <strong>1,5–4 centesimi al kg</strong> per gli inerti puliti al conferimento, trasporto escluso. Un big bag da 1 mc pieno di macerie pesa indicativamente 1–1,5 tonnellate.</p>
 
 <h2>Prezzi indicativi dello smaltimento</h2>
 <table>

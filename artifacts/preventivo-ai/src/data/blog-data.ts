@@ -2085,6 +2085,10 @@ const BLOG_CONTENT: Record<string, string> = {
 </ul>
 <p>In Nord Italia (Milano, Torino, Venezia), un muratore autonomo fattura tipicamente 45–65 €/ora. In Sud Italia 25–40 €/ora.</p>
 
+<h2>Costo del muratore al giorno</h2>
+<p>Moltiplicando la tariffa oraria per una giornata di 8 ore, un muratore artigiano costa indicativamente <strong>200–400 € al giorno</strong> (360–520 € nelle grandi città del Nord), un operaio di impresa edile 280–480 €, IVA esclusa. Molti preventivi per piccoli lavori sono espressi proprio a giornata: conviene chiedere cosa comprende (materiali, mezzi, carico e trasporto delle macerie) e quante giornate sono previste.</p>
+<p>Il lavoro "in nero" sembra costare meno, ma senza fattura non si possono usare le detrazioni fiscali, non c'è garanzia sul lavoro né copertura assicurativa in caso di infortunio in casa, e per gli interventi edilizi che lo richiedono manca chi firma le pratiche. Il risparmio apparente si perde al primo problema.</p>
+
 <h2>Costo demolizione tramezzi al mq</h2>
 <p>Abbattere un muro interno (tramezzo) è spesso necessario per unire ambienti o modificare la planimetria:</p>
 <ul>
