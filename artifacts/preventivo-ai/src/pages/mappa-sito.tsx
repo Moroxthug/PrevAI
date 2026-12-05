@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { SECTORS, ACTIVE_CITIES, CITY_SECTORS } from "@/data/seo-data";
 import { BLOG_INDEX, BLOG_CATEGORIES } from "@/data/blog-index";
 import { HELP_ARTICLES } from "@/data/help-articles";
+import { STRUMENTI } from "@/data/strumenti";
 import { MapPin, Globe, BookOpen, Layers } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
 
@@ -122,6 +123,18 @@ export default function MappaSitoPage() {
                   <li key={a.slug} style={{ paddingLeft: 8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     <Link href={`/help/${a.slug}/`} style={{ color: "var(--muted-mk)", fontSize: 12.5 }}>
                       {a.title[lang]}
+                    </Link>
+                  </li>
+                ))}
+                <li style={{ paddingTop: 10, marginTop: 6, borderTop: "1px solid var(--soft)" }}>
+                  <Link href="/strumenti/" className="cta-link" style={{ fontSize: "inherit" }}>
+                    {t("footer.freeTools")}
+                  </Link>
+                </li>
+                {STRUMENTI.map((s) => (
+                  <li key={s.slug} style={{ paddingLeft: 8 }}>
+                    <Link href={`/strumenti/${s.slug}/`} style={{ color: "var(--muted-mk)", fontSize: 12.5 }}>
+                      {s.nome}
                     </Link>
                   </li>
                 ))}

@@ -291,6 +291,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     "footer.guides": "Guide",
     "footer.company": "Azienda",
     "footer.blog": "Blog e guide",
+    "footer.freeTools": "Calcolatori gratuiti",
     "footer.excelTemplate": "Modello Excel",
     "footer.wordTemplate": "Modello Word",
     "footer.howToQuote": "Come fare un preventivo",

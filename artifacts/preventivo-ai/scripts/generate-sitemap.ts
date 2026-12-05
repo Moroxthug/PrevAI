@@ -8,6 +8,7 @@ import { SECTORS, CITIES, ACTIVE_CITIES, CITY_SECTORS } from "../src/data/seo-da
 import { BLOG_ARTICLES, BLOG_CATEGORIES } from "../src/data/blog-data.js";
 import { PUBLIC_ROUTES } from "../src/data/sitemap-routes.js";
 import { HELP_ARTICLES } from "../src/data/help-articles.js";
+import { STRUMENTI } from "../src/data/strumenti.js";
 
 const BASE_URL = "https://prevai.it";
 
@@ -60,6 +61,11 @@ for (const sectorSlug of CITY_SECTORS) {
 entries.push(url(`${BASE_URL}/help/video/`, "0.6", "monthly", "2026-10-23"));
 for (const article of HELP_ARTICLES) {
   entries.push(url(`${BASE_URL}/help/${article.slug}/`, "0.7", "monthly", article.updatedAt));
+}
+
+// STRUMENTI-1: i calcolatori gratuiti (l'indice è in PUBLIC_ROUTES)
+for (const s of STRUMENTI) {
+  entries.push(url(`${BASE_URL}/strumenti/${s.slug}/`, "0.8", "monthly", s.updatedAt));
 }
 
 // Blog — categories get a stable aggregate date; articles use updatedAt when rewritten, else publishedAt

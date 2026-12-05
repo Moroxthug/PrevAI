@@ -5,6 +5,7 @@
 // bundle pubblico. Contenuti: PrevAI v1 (tag v1-final), slug identici.
 import { BLOG_FISCALE_META, blogFiscalePubblicabile } from "./blog-fiscale-index";
 import { BLOG_NOVEMBRE_META } from "./blog-novembre-index";
+import { BLOG_DICEMBRE_META } from "./blog-dicembre-index";
 
 export interface BlogArticleMeta {
   slug: string;
@@ -804,7 +805,7 @@ const BLOG_INDEX_BASE: BlogArticleMeta[] = [
  * Tutto il resto (sitemap, prerender, liste, correlati) legge BLOG_INDEX, quindi
  * il filtro sta in un punto solo.
  */
-export const BLOG_INDEX: BlogArticleMeta[] = [...BLOG_INDEX_BASE, ...BLOG_NOVEMBRE_META, ...(blogFiscalePubblicabile() ? BLOG_FISCALE_META : [])];
+export const BLOG_INDEX: BlogArticleMeta[] = [...BLOG_INDEX_BASE, ...BLOG_NOVEMBRE_META, ...BLOG_DICEMBRE_META, ...(blogFiscalePubblicabile() ? BLOG_FISCALE_META : [])];
 
 export interface GuideCard {
   slug: string;

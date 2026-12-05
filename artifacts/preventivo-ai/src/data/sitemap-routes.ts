@@ -31,6 +31,8 @@ const _PUBLIC_ROUTES = [
   { name: "WHATSAPP",   path: "/whatsapp",   priority: "0.8", changefreq: "weekly",  lastmod: "2026-09-20" },
   { name: "BLOG",       path: "/blog",       priority: "0.8", changefreq: "weekly",  lastmod: "2026-09-20" },
   { name: "HELP",       path: "/help",       priority: "0.8", changefreq: "monthly", lastmod: "2026-09-21" },
+  // STRUMENTI-1: indice dei calcolatori; le pagine dei calcolatori le aggiunge generate-sitemap da data/strumenti.ts
+  { name: "STRUMENTI",  path: "/strumenti",  priority: "0.8", changefreq: "monthly", lastmod: "2026-12-04" },
   { name: "CHI_SIAMO",  path: "/chi-siamo",  priority: "0.7", changefreq: "yearly",  lastmod: "2026-09-20" },
   { name: "CONTATTI",   path: "/contatti",   priority: "0.7", changefreq: "yearly",  lastmod: "2026-09-20" },
   { name: "PRIVACY",    path: "/privacy",    priority: "0.4", changefreq: "yearly",  lastmod: "2026-09-21" },

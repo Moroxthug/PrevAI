@@ -161,6 +161,7 @@ export const BLOG_NOVEMBRE_GUIDE: Record<string, string> = {
 
   "iva-lavori-edili": `
 <p>Nel preventivo di un lavoro edile l'IVA può essere al <strong>22%</strong>, al <strong>10%</strong> o al <strong>4%</strong>, oppure non essere applicata affatto perché scatta il <strong>reverse charge</strong>. Dipende dal tipo di intervento, dall'immobile e da chi è il cliente. Sbagliare aliquota significa un preventivo sbagliato e, a volte, una sanzione. Ecco le regole del 2026 con gli esempi di calcolo, compreso quello dei beni significativi.</p>
+<p class="blog-tool-link">Per calcolare l'IVA di un intervento, compresi i beni significativi, usa il <a href="/strumenti/calcolo-iva-lavori-edili/">calcolatore gratuito dell'IVA sui lavori edili</a>.</p>
 
 <h2>Le aliquote in sintesi</h2>
 <table>
@@ -218,6 +219,7 @@ export const BLOG_NOVEMBRE_GUIDE: Record<string, string> = {
 
   "ricarico-margine-artigiano": `
 <p>Ricarico e margine sembrano la stessa cosa ma non lo sono, e confonderli è uno dei modi più comuni in cui un artigiano guadagna meno di quanto pensa. Il <strong>ricarico</strong> è la percentuale che aggiungi al costo; il <strong>margine</strong> è la percentuale del prezzo di vendita che ti resta. Un ricarico del 25% dà un margine del 20%, non del 25%. Ecco le formule, una tabella di conversione e come applicarle ai materiali e alla manodopera.</p>
+<p class="blog-tool-link">Per i tuoi numeri c'è il <a href="/strumenti/calcolo-ricarico-margine/">calcolatore gratuito di ricarico e margine</a>.</p>
 
 <h2>Le formule</h2>
 <ul>
@@ -449,6 +451,7 @@ export const BLOG_NOVEMBRE_GUIDE: Record<string, string> = {
 
   "come-calcolare-mq-pareti-da-pitturare": `
 <p>Per fare un preventivo di tinteggiatura serve un numero solo: i <strong>metri quadri da pitturare</strong>. Si calcolano moltiplicando il perimetro di ogni stanza per l'altezza delle pareti, aggiungendo il soffitto e togliendo, secondo una regola da dichiarare, porte e finestre. Ecco il metodo, un esempio completo, quanta pittura serve e come scriverlo nel preventivo.</p>
+<p class="blog-tool-link">Vuoi il conto già fatto? Usa il <a href="/strumenti/calcolo-pittura-pareti/">calcolatore gratuito dei mq e della pittura</a>: stanze, soffitti, aperture, litri e secchi.</p>
 
 <h2>La formula</h2>
 <ul>
@@ -502,6 +505,7 @@ export const BLOG_NOVEMBRE_GUIDE: Record<string, string> = {
 
   "come-calcolare-piastrelle-necessarie": `
 <p>Quante piastrelle servono? La risposta è la superficie da coprire più una percentuale di <strong>sfrido</strong>, cioè di materiale che si perde nei tagli, nelle rotture e nella scelta dei pezzi. Lo sfrido va dal 5–10% per una posa dritta in un ambiente regolare al 15–20% per diagonali e formati grandi. Ecco il calcolo completo, dalle scatole al battiscopa, alla colla e al fugante.</p>
+<p class="blog-tool-link">Per fare il conto subito c'è il <a href="/strumenti/calcolo-piastrelle/">calcolatore gratuito delle piastrelle</a>: sfrido per tipo di posa, scatole e colla.</p>
 
 <h2>Il calcolo in quattro passi</h2>
 <ol>

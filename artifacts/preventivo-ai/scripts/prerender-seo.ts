@@ -29,6 +29,7 @@ import {
 import { translations } from "../src/i18n/translations.js";
 import { HELP_ARTICLES } from "../src/data/help-articles.js";
 import { HELP_VIDEOS, toVtt } from "../src/data/help-videos.js";
+import { STRUMENTI, STRUMENTI_INDEX_SEO } from "../src/data/strumenti.js";
 import {
   FAQ_LANDING_AMMINISTRAZIONE,
   LANDING_AMMINISTRAZIONE_PATH,
@@ -1164,6 +1165,61 @@ await buildStaticPageHtml({
 });
 for (const v of HELP_VIDEOS) writeFileSync(join(distDir, "video", `${v.file}.vtt`), toVtt(v));
 console.log(`  ✓ ${HELP_ARTICLES.length + 2} help-centre pages prerendered, ${HELP_VIDEOS.length} video subtitles`);
+
+// STRUMENTI-1: indice e calcolatori gratuiti, resi dallo stesso albero React
+// (title e description identici a quelli del SeoHead delle pagine).
+await buildStaticPageHtml({
+  slug: "strumenti",
+  title: STRUMENTI_INDEX_SEO.title,
+  description: STRUMENTI_INDEX_SEO.description,
+  path: "/strumenti/",
+  jsonLd: [buildWebPageJsonLd("Strumenti gratuiti per preventivi", STRUMENTI_INDEX_SEO.description, "/strumenti/", "CollectionPage"), buildBreadcrumbJsonLd("Strumenti", "/strumenti/")],
+  bodyHtml: stripHoistedHead(await renderPage("/strumenti", "it")),
+});
+for (const s of STRUMENTI) {
+  for (const g of s.guide) {
+    const a = BLOG_ARTICLES.find((b) => b.slug === g.slug);
+    if (!a || a.title !== g.titolo) throw new Error(`prerender: guida "${g.slug}" di /strumenti/${s.slug}/ mancante o con titolo diverso in data/strumenti.ts`);
+  }
+  const path = `/strumenti/${s.slug}/`;
+  await buildStaticPageHtml({
+    slug: `strumenti/${s.slug}`,
+    title: `${s.seoTitle} | prevai`,
+    description: s.metaDescription,
+    path,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: s.h1,
+        description: s.metaDescription,
+        url: `${BASE_URL}${path}`,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Any",
+        inLanguage: "it",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+        publisher: { "@type": "Organization", name: "prevai", url: BASE_URL },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: s.faq.map((f) => ({ "@type": "Question", name: f.domanda, acceptedAnswer: { "@type": "Answer", text: f.risposta } })),
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${BASE_URL}/` },
+          { "@type": "ListItem", position: 2, name: "Strumenti", item: `${BASE_URL}/strumenti/` },
+          { "@type": "ListItem", position: 3, name: s.nome, item: `${BASE_URL}${path}` },
+        ],
+      },
+    ],
+    bodyHtml: stripHoistedHead(await renderPage(path.slice(0, -1), "it")),
+  });
+}
+console.log(`  ✓ ${STRUMENTI.length + 1} tool pages prerendered (/strumenti/)`);
 
 // SEO-1 (riga 47): pagina servita da Vercel con stato 404 per ogni indirizzo
 // che non è un file e non è una rotta dell'app (vercel.json → rewrites). Prima

@@ -162,6 +162,7 @@ export const BLOG_NOVEMBRE_PREZZI: Record<string, string> = {
 
   "quanto-costa-massetto": `
 <p>Un massetto nel 2026 costa <strong>15–25 € al mq</strong> in sabbia e cemento tradizionale per 5–6 cm, <strong>20–35 € al mq</strong> se autolivellante o per riscaldamento a pavimento, e <strong>18–30 € al mq</strong> se alleggerito per coprire gli impianti. Il prezzo dipende soprattutto dallo spessore, dal tipo di impasto e da come il materiale arriva al piano. Ecco le fasce, i tempi di asciugatura da mettere in programma e le voci che non devono mancare nel preventivo.</p>
+<p class="blog-tool-link">Per volume, kg e sacchi da ordinare usa il <a href="/strumenti/calcolo-massetto/">calcolatore gratuito del massetto</a>.</p>
 
 <h2>Tipi di massetto e prezzi al mq</h2>
 <table>

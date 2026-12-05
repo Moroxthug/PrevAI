@@ -19,6 +19,7 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./App";
 import type { Lang } from "./i18n/translations";
 import { HELP_ARTICLES } from "./data/help-articles";
+import { STRUMENTI } from "./data/strumenti";
 
 /** Routes rendered at build time. Keep in sync with SSR_PAGE_RE in main.tsx. */
 export const SSR_PAGES: ReadonlyArray<{ path: string; lang: Lang }> = [
@@ -36,6 +37,9 @@ export const SSR_PAGES: ReadonlyArray<{ path: string; lang: Lang }> = [
   // POCKET-7: i video brevi.
   { path: "/help/video", lang: "it" },
   ...HELP_ARTICLES.map((a) => ({ path: `/help/${a.slug}`, lang: "it" as const })),
+  // STRUMENTI-1: i calcolatori gratuiti.
+  { path: "/strumenti", lang: "it" },
+  ...STRUMENTI.map((s) => ({ path: `/strumenti/${s.slug}`, lang: "it" as const })),
 ];
 
 export async function renderPage(path: string, lang: Lang): Promise<string> {
