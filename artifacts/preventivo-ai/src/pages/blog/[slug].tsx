@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import type { BlogArticle } from "@/data/blog-data";
+import type { RisorsaArticolo } from "@/data/risorse-articolo";
 import { SECTORS, ACTIVE_CITIES, CITY_SECTORS } from "@/data/seo-data";
 import { extractToc, injectHeadingIds } from "@/data/blog-toc";
 import { SeoHead } from "@/components/seo-head";
@@ -29,17 +30,21 @@ const BASE_URL = "https://prevai.it";
 // di kB gzip, quindi si caricano dopo il primo disegno invece di stare nel
 // chunk della pagina (bundle budget, PERF-1).
 export default function BlogArticlePage() {
-  const [articles, setArticles] = useState<BlogArticle[] | null>(null);
+  const [dati, setDati] = useState<{ articles: BlogArticle[]; risorse: RisorseFn } | null>(null);
   useEffect(() => {
     let vivo = true;
-    void import("@/data/blog-data").then((m) => { if (vivo) setArticles(m.BLOG_ARTICLES); });
+    void Promise.all([import("@/data/blog-data"), import("@/data/risorse-articolo")]).then(([b, r]) => {
+      if (vivo) setDati({ articles: b.BLOG_ARTICLES, risorse: r.risorsePerArticolo });
+    });
     return () => { vivo = false; };
   }, []);
-  if (!articles) return <div style={{ minHeight: "60vh" }} />;
-  return <BlogArticleView articles={articles} />;
+  if (!dati) return <div style={{ minHeight: "60vh" }} />;
+  return <BlogArticleView articles={dati.articles} risorsePer={dati.risorse} />;
 }
 
-function BlogArticleView({ articles }: { articles: BlogArticle[] }) {
+type RisorseFn = (slug: string, relatedSectors: readonly string[]) => RisorsaArticolo[];
+
+function BlogArticleView({ articles, risorsePer }: { articles: BlogArticle[]; risorsePer: RisorseFn }) {
   const { t, lang } = useLanguage();
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
@@ -66,6 +71,8 @@ function BlogArticleView({ articles }: { articles: BlogArticle[] }) {
       (a.relatedSectors.some((s) => article.relatedSectors.includes(s)) ||
         a.category === article.category)
   ).slice(0, 3);
+
+  const risorse = risorsePer(article.slug, article.relatedSectors);
 
   const relatedSectorObjects = article.relatedSectors
     .map((s) => SECTORS[s])
@@ -159,6 +166,22 @@ function BlogArticleView({ articles }: { articles: BlogArticle[] }) {
             dangerouslySetInnerHTML={{ __html: bodyHtml }}
           />
         </div>
+
+        {risorse.length > 0 && (
+          <section className="sec" style={{ paddingBlock: "clamp(36px, 4vw, 56px)" }}>
+            <div className="wrap" style={{ maxWidth: 780 }}>
+              <h2 className="eyebrow grey" style={{ marginBottom: 18 }}>Strumenti gratuiti per questo lavoro</h2>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {risorse.map((r) => (
+                  <a key={r.href + r.titolo} href={r.href} className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ fontSize: 12.5, color: "var(--muted-mk)" }}>{r.tipo}</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: "var(--navy)", lineHeight: 1.4 }}>{r.titolo}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {relatedSectorObjects.length > 0 && (
           <section className="sec soft" style={{ paddingBlock: "clamp(36px, 4vw, 56px)" }}>

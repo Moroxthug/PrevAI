@@ -30,6 +30,7 @@ import { translations } from "../src/i18n/translations.js";
 import { HELP_ARTICLES } from "../src/data/help-articles.js";
 import { HELP_VIDEOS, toVtt } from "../src/data/help-videos.js";
 import { STRUMENTI, STRUMENTI_INDEX_SEO } from "../src/data/strumenti.js";
+import { risorsePerArticolo } from "../src/data/risorse-articolo.js";
 import {
   FAQ_LANDING_AMMINISTRAZIONE,
   LANDING_AMMINISTRAZIONE_PATH,
@@ -290,13 +291,6 @@ function buildSectorJsonLd(s: SectorData): object[] {
       operatingSystem: "Web",
       inLanguage: "it",
       offers: { "@type": "Offer", price: "0", priceCurrency: "EUR", availability: "https://schema.org/InStock" },
-      aggregateRating: {
-        "@type": "AggregateRating",
-        ratingValue: "4.8",
-        ratingCount: "127",
-        bestRating: "5",
-        worstRating: "1",
-      },
     },
     {
       "@context": "https://schema.org",
@@ -685,6 +679,20 @@ function buildBlogArticleBodyHtml(article: BlogArticle): string {
   </div>
 </div>`;
 
+  // SEO-BASE-1: calcolatori e modello Word gratuiti legati all'articolo
+  const risorse = risorsePerArticolo(article.slug, article.relatedSectors);
+  const risorseSection = risorse.length ? `<section class="border-t border-gray-100 bg-white py-10">
+  <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
+    <h2 class="text-sm font-semibold text-gray-500 mb-4 uppercase tracking-wider">Strumenti gratuiti per questo lavoro</h2>
+    <div class="grid sm:grid-cols-2 gap-3">
+      ${risorse.map((r) => `<a href="${esc(r.href)}" class="flex flex-col rounded-xl border border-gray-200 bg-white px-4 py-3 hover:border-violet-300 transition-colors">
+        <span class="text-xs text-gray-500">${esc(r.tipo)}</span>
+        <span class="text-sm font-semibold text-gray-900">${esc(r.titolo)}</span>
+      </a>`).join("\n      ")}
+    </div>
+  </div>
+</section>` : "";
+
   const relatedSectorLinks = article.relatedSectors.map((sectorSlug) => {
     const sector = SECTORS[sectorSlug];
     if (!sector) return "";
@@ -761,6 +769,7 @@ function buildBlogArticleBodyHtml(article: BlogArticle): string {
   <article class="flex-1">
     ${header}
     ${body}
+    ${risorseSection}
     ${relatedSectorsSection}
     ${citySection}
     ${relatedArticlesSection}
