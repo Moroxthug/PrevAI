@@ -62,3 +62,4 @@ export * from "./member-preferences";
 export * from "./job-roles";
 export * from "./contatti";
 export * from "./campaigns";
+export * from "./attribuzione";

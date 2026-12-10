@@ -8,6 +8,9 @@ import { initPwa } from "./lib/pwa.ts";
 
 initErrorTracking();
 initAnalytics();
+// FUNNEL-1: pagina d'ingresso e provenienza della prima visita (docs/FUNNEL-PLAN.md §4).
+// Caricato dopo il primo disegno: non pesa sul budget delle pagine (PERF-1).
+void import("./lib/primo-contatto.ts").then((m) => m.registraPrimoContatto()).catch(() => undefined);
 // APP-2: service worker + install prompt capture, before React so the early
 // beforeinstallprompt event is not missed.
 initPwa();

@@ -3,6 +3,7 @@ import { useParams, Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import type { BlogArticle } from "@/data/blog-data";
 import type { RisorsaArticolo } from "@/data/risorse-articolo";
+import { pubblicoArticolo, invitoClienti } from "@/data/funnel";
 import { SECTORS, ACTIVE_CITIES, CITY_SECTORS } from "@/data/seo-data";
 import { extractToc, injectHeadingIds } from "@/data/blog-toc";
 import { SeoHead } from "@/components/seo-head";
@@ -80,6 +81,8 @@ function BlogArticleView({ articles, risorsePer }: { articles: BlogArticle[]; ri
 
   const geoSectorSlug = article.relatedSectors.find((s) => CITY_SECTORS.includes(s));
   const geoSector = geoSectorSlug ? SECTORS[geoSectorSlug] : undefined;
+  // FUNNEL-1: invito per i clienti finali sugli articoli "quanto costa"
+  const invito = pubblicoArticolo(article.slug, article.category) === "clienti" ? invitoClienti(article.slug, geoSectorSlug) : null;
 
   const jsonLd = [
     {
@@ -243,16 +246,34 @@ function BlogArticleView({ articles, risorsePer }: { articles: BlogArticle[]; ri
           <img src="https://picsum.photos/seed/prevai-blog-article-cta/1800/900" alt="" aria-hidden="true" loading="lazy" />
         </div>
         <div className="wrap cta-in">
-          <h2>
-            {t("blog.ctaTitlePrefix")} <span style={{ color: "#8ef07f" }}>{t("blog.ctaTitleHighlight")}</span>
-          </h2>
-          <p>{t("blog.ctaBody")}</p>
-          <div className="cta-actions">
-            <Link href="/sign-up/" className="btn btn-white">
-              {t("blog.ctaButton")}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          {invito ? (
+            <>
+              <h2>{invito.titolo}</h2>
+              <p>{invito.testo}</p>
+              <div className="cta-actions">
+                <Link href={invito.primario.href} className="btn btn-white">
+                  {invito.primario.label}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link href={invito.imprese.href} className="btn btn-outline-light">
+                  {invito.imprese.label}
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>
+                {t("blog.ctaTitlePrefix")} <span style={{ color: "#8ef07f" }}>{t("blog.ctaTitleHighlight")}</span>
+              </h2>
+              <p>{t("blog.ctaBody")}</p>
+              <div className="cta-actions">
+                <Link href="/sign-up/" className="btn btn-white">
+                  {t("blog.ctaButton")}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </section>
     </div>

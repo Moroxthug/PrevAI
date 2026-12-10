@@ -31,6 +31,7 @@ import { HELP_ARTICLES } from "../src/data/help-articles.js";
 import { HELP_VIDEOS, toVtt } from "../src/data/help-videos.js";
 import { STRUMENTI, STRUMENTI_INDEX_SEO } from "../src/data/strumenti.js";
 import { risorsePerArticolo } from "../src/data/risorse-articolo.js";
+import { pubblicoArticolo, invitoClienti } from "../src/data/funnel.js";
 import {
   FAQ_LANDING_AMMINISTRAZIONE,
   LANDING_AMMINISTRAZIONE_PATH,
@@ -751,6 +752,19 @@ function buildBlogArticleBodyHtml(article: BlogArticle): string {
   </div>
 </section>` : "";
 
+  // FUNNEL-1: chi legge un articolo "quanto costa" deve far fare il lavoro, non fare preventivi.
+  const invito = pubblicoArticolo(article.slug, article.category) === "clienti"
+    ? invitoClienti(article.slug, geoSectorSlug)
+    : null;
+  const ctaClienti = invito ? `<section class="py-16 border-t border-violet-100/60" style="background:linear-gradient(135deg,rgba(124,58,237,0.04),rgba(6,182,212,0.04))">
+  <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-2xl">
+    <h2 class="text-2xl font-bold text-gray-900 mb-3">${esc(invito.titolo)}</h2>
+    <p class="text-gray-500 mb-8 text-sm">${esc(invito.testo)}</p>
+    <a href="${esc(invito.primario.href)}" class="btn-gradient inline-flex h-12 items-center justify-center px-8 text-sm font-semibold">${esc(invito.primario.label)}</a>
+    <p class="mt-6 text-sm"><a href="${esc(invito.imprese.href)}" class="text-violet-600 font-semibold">${esc(invito.imprese.label)} →</a></p>
+  </div>
+</section>` : "";
+
   const cta = `<section class="py-16 border-t border-violet-100/60" style="background:linear-gradient(135deg,rgba(124,58,237,0.04),rgba(6,182,212,0.04))">
   <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-2xl">
     <h2 class="text-2xl font-bold text-gray-900 mb-3">
@@ -774,7 +788,7 @@ function buildBlogArticleBodyHtml(article: BlogArticle): string {
     ${citySection}
     ${relatedArticlesSection}
   </article>
-  ${cta}
+  ${ctaClienti || cta}
 </div>`;
 }
 
