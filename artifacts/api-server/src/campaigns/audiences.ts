@@ -42,13 +42,13 @@ function condition(id: AudienceId, userIds: readonly string[] | null | undefined
   }
 }
 
-function query(id: AudienceId, select: SQL, userIds?: readonly string[] | null): SQL {
-  return sql`
-    select ${select}
-    from auth_user u
-    left join business_profiles bp on bp.user_id = u.id
-    left join marketing_preferences mp on mp.user_id = u.id
-    where u.email_verified = true
+/**
+ * La base legale di ogni invio a più utenti (campagne e, da FUNNEL-5, le email
+ * di recupero automatiche). Si aspetta gli alias `u` (auth_user) e `mp`
+ * (marketing_preferences, in left join).
+ */
+export function filtroDestinatari(): SQL {
+  return sql`u.email_verified = true
       and u.email not like '%.invalid'
       and mp.unsubscribed_at is null
       and not exists (select 1 from account_deletions d where d.subject_user_id = u.id and d.stato = 'in_attesa')
@@ -56,7 +56,16 @@ function query(id: AudienceId, select: SQL, userIds?: readonly string[] | null):
         select 1 from email_events e
         where e.type in ('email.bounced', 'email.complained')
           and exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(e."to") = 'array' then e."to" else '[]'::jsonb end) t(addr) where lower(t.addr) = lower(u.email))
-      )
+      )`;
+}
+
+function query(id: AudienceId, select: SQL, userIds?: readonly string[] | null): SQL {
+  return sql`
+    select ${select}
+    from auth_user u
+    left join business_profiles bp on bp.user_id = u.id
+    left join marketing_preferences mp on mp.user_id = u.id
+    where ${filtroDestinatari()}
       and (${condition(id, userIds)})`;
 }
 

@@ -136,6 +136,20 @@ describe("EMAIL-1 templates", () => {
     expect(rendered.find((r) => r.name === "client-message")!.html.toLowerCase()).not.toContain("iscrizione");
   });
 
+  it("FUNNEL-5: le email di recupero hanno disiscrizione, firma e link con UTM", async () => {
+    const { buildEmailRecupero } = await import("../recupero/email.js");
+    const casi = [["primo_preventivo", 1], ["primo_preventivo", 2], ["primo_preventivo", 3], ["zona", 1]] as const;
+    for (const [seq, passo] of casi) {
+      const e = buildEmailRecupero(seq, passo, { firstName: "Mario", unsubscribeUrl: "https://prevai.it/api/public/prevai/unsubscribe?token=t", senderIdentity: "PrevAI · prevai.it" });
+      keep(`recupero-${seq}-${passo}`, e.subject, e.html);
+      expect(e.html).toContain("Annulla l'iscrizione");
+      expect(e.html).toContain("Il team di PrevAI");
+      expect(e.html).toContain("Ciao Mario,");
+      expect(e.html).toContain(`utm_campaign=recupero_${seq}_${passo}`);
+      expect(e.html).not.toMatch(/undefined|NaN/);
+    }
+  });
+
   it("campaigns tag own links with UTM and leave others alone", async () => {
     const { withUtm, campaignHeaders } = await import("./emailCampaign.js");
     expect(withUtm("https://prevai.it/dashboard", "nov")).toContain("utm_campaign=nov");

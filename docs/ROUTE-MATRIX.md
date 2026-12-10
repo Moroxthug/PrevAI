@@ -319,8 +319,8 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 52 | GET | `/api/cron/tick` | none | — | — | none | — | n/a | — | — | — |
-| 145 | GET | `/api/cron/evening` | none | — | — | none | — | n/a | — | — | — |
+| 53 | GET | `/api/cron/tick` | none | — | — | none | — | n/a | — | — | — |
+| 153 | GET | `/api/cron/evening` | none | — | — | none | — | n/a | — | — | — |
 
 ## artifacts/api-server/src/routes/developer-api.ts
 
