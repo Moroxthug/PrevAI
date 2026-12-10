@@ -6,26 +6,23 @@
 // variabile accesa se il testo è ancora in bozza. Da chiuso nessun dato
 // personale entra nel database: la POST risponde 409.
 //
-// L'inoltro alle imprese è FUNNEL-3: qui la richiesta resta "nuova".
+// FUNNEL-3: appena salvata, la richiesta va alle imprese (richieste/inoltro.ts).
 import { Router } from "express";
 import { z } from "zod";
 import { db, richiesteClientiTable } from "@workspace/db";
 import {
-  MARKET,
   RICHIESTE_CONSENSO_VERSIONE,
-  RICHIESTE_LAVORI,
   RICHIESTE_TEMPI,
   CAP_REGEX,
   isProvinceCode,
   isRichiestaLavoro,
-  provinceName,
   richiesteAperte,
   scadenzaRichiesta,
 } from "@workspace/config";
 import { eq } from "drizzle-orm";
 import { ipRateLimiter } from "../lib/rateLimit.js";
 import { logger } from "../lib/logger.js";
-import { sendRichiestaConfermaEmail } from "../lib/email.js";
+import { inoltraRichiesta } from "../richieste/inoltro.js";
 
 const router = Router();
 
@@ -86,16 +83,10 @@ router.post("/public/richieste", invioLimiter, async (req, res) => {
         consensoAt: ora,
         eliminaDopo: scadenzaRichiesta(ora),
       })
-      .returning({ tokenCancella: richiesteClientiTable.tokenCancella, eliminaDopo: richiesteClientiTable.eliminaDopo });
-    const lavoro = RICHIESTE_LAVORI.find((l) => l.slug === d.lavoro)!.label;
-    await sendRichiestaConfermaEmail({
-      email: d.email,
-      nome: d.nome,
-      lavoro,
-      provincia: provinceName(d.provincia),
-      cancellaUrl: `${MARKET.siteUrl}/richiedi-preventivo/cancella/?t=${encodeURIComponent(riga!.tokenCancella)}`,
-      eliminaDopo: riga!.eliminaDopo,
-    }).catch((err) => logger.error({ err }, "richieste: email di conferma non partita, la richiesta è salvata"));
+      .returning({ id: richiesteClientiTable.id });
+    // FUNNEL-3: subito alle imprese della zona (o "in attesa"), con l'email al cliente.
+    // Prima di rispondere: una funzione serverless può fermarsi appena ha risposto.
+    await inoltraRichiesta(riga!.id).catch((err) => logger.error({ err }, "richieste: inoltro non riuscito, la richiesta è salvata"));
     res.status(201).json({ ok: true });
   } catch (err) {
     logger.error({ err }, "richieste: richiesta non salvata");

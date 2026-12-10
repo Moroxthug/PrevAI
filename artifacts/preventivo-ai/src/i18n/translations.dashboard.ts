@@ -618,6 +618,8 @@ export const dashboardTranslations: Record<Lang, Record<string, string>> = {
     "leads.source.widget": "Widget",
     "leads.source.manual": "Manuale",
     "leads.source.import": "Importazione",
+    "leads.source.meta_lead_ads": "Facebook e Instagram",
+    "leads.source.richiesta_prevai": "Richiesta da PrevAI",
     "leads.column.empty": "Nessun lead qui",
     "imports.title": "Importa i preventivi storici",
     "imports.subtitle": "Porta dentro i preventivi da un foglio di calcolo o da vecchi PDF — nulla diventa un preventivo vero finché non lo confermi.",

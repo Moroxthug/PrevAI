@@ -16,7 +16,7 @@ import { quotesTable } from "./quotes";
 export const LEAD_STATUSES = ["new", "contacted", "quoted", "won", "lost", "unsubscribed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
-export const LEAD_SOURCES = ["widget", "manual", "import", "meta_lead_ads"] as const;
+export const LEAD_SOURCES = ["widget", "manual", "import", "meta_lead_ads", "richiesta_prevai"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
 export const LEAD_CHANNELS = ["email", "sms", "whatsapp"] as const;
@@ -28,7 +28,7 @@ export type LeadChannel = (typeof LEAD_CHANNELS)[number];
  * "meta_lead_ads" (Phase 28): la base è l'opt-in del cliente sul modulo istantaneo
  * di Meta, registrato nel momento in cui ha inviato l'inserzione.
  */
-export const LEAD_CONSENT_SOURCES = ["widget_form", "manual_entry", "import", "existing_client", "meta_lead_ads"] as const;
+export const LEAD_CONSENT_SOURCES = ["widget_form", "manual_entry", "import", "existing_client", "meta_lead_ads", "richiesta_prevai"] as const;
 export type LeadConsentSource = (typeof LEAD_CONSENT_SOURCES)[number];
 
 export const leadsTable = pgTable(

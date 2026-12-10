@@ -3,7 +3,7 @@ import { Link, useLocation, useRoute, useSearch } from "wouter";
 import { useGetSubscription, useGetWhatsappStatus, getGetWhatsappStatusQueryKey } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BellRing, Building2, CalendarClock, ChevronLeft, ChevronRight, CreditCard, FileCheck2, Globe, Landmark, MessageCircle, Plug, ShieldCheck, Sparkles, UserRound, Zap,
+  BellRing, Building2, CalendarClock, Inbox, ChevronLeft, ChevronRight, CreditCard, FileCheck2, Globe, Landmark, MessageCircle, Plug, ShieldCheck, Sparkles, UserRound, Zap,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import { FiscalSection } from "./fiscal";
 import { PaymentsSection } from "./payments";
 import { AutomationsSection } from "./automations";
 import { WidgetSection } from "./widget";
+import { RichiesteSection } from "./richieste";
 import { WhatsappSection } from "./whatsapp";
 import { AppsSection } from "./apps";
 import { AssistantSection } from "./assistant";
@@ -38,7 +39,7 @@ import { pianoOltreIngresso } from "@workspace/config";
 // la freccia indietro. I vecchi link ?tab= (email, ritorni OAuth, segnalibri,
 // messaggi del bot WhatsApp) rimandano alla sezione giusta.
 
-type SectionId = "access" | "security" | "notifications" | "company" | "fiscal" | "sdi" | "payments" | "automations" | "widget" | "whatsapp" | "assistant" | "apps" | "plan";
+type SectionId = "access" | "security" | "notifications" | "company" | "fiscal" | "sdi" | "payments" | "automations" | "widget" | "richieste" | "whatsapp" | "assistant" | "apps" | "plan";
 type GroupId = "you" | "business" | "selling" | "messaging" | "more";
 
 type SectionDef = { id: SectionId; group: GroupId; label: string; icon: LucideIcon; Component: ComponentType };
@@ -54,6 +55,8 @@ const SECTIONS: SectionDef[] = [
   { id: "payments", group: "selling", label: "Rate di pagamento", icon: CalendarClock, Component: PaymentsSection },
   { id: "automations", group: "selling", label: "Automazioni e recensioni", icon: Zap, Component: AutomationsSection },
   { id: "widget", group: "selling", label: "Widget per il sito", icon: Globe, Component: WidgetSection },
+  // FUNNEL-3: le richieste dei clienti da /richiedi-preventivo/.
+  { id: "richieste", group: "selling", label: "Richieste dei clienti", icon: Inbox, Component: RichiesteSection },
   { id: "whatsapp", group: "messaging", label: "WhatsApp", icon: MessageCircle, Component: WhatsappSection },
   // APP-8b: cosa l'assistente fa da solo, chiede prima o non fa mai.
   { id: "assistant", group: "more", label: "Assistente", icon: Sparkles, Component: AssistantSection },

@@ -58,3 +58,81 @@ describe("scadenzaRichiesta", () => {
     expect(scadenzaRichiesta(new Date("2026-12-10T00:00:00Z")).toISOString()).toBe("2027-03-10T00:00:00.000Z");
   });
 });
+
+// FUNNEL-3
+import { pianoRiceveRichieste, scegliImprese, type Candidata } from "./abbinamento.js";
+import { noteLead } from "./inoltro.js";
+
+const impresa = (id: string, extra: Partial<Candidata> = {}): Candidata => ({
+  userId: id,
+  attive: true,
+  mestieri: ["imbianchino"],
+  province: ["BA"],
+  ultimaRichiestaAt: null,
+  subscriptionPlan: "monthly_starter",
+  subscriptionStatus: "active",
+  email: `${id}@impresa.example`,
+  ...extra,
+});
+const richiesta = { lavoro: "imbianchino", provincia: "BA", email: "anna@example.it" };
+
+describe("pianoRiceveRichieste (D28)", () => {
+  it("solo piani a pagamento attivi, non la prova", () => {
+    expect(pianoRiceveRichieste({ subscriptionPlan: "monthly_starter", subscriptionStatus: "active" })).toBe(true);
+    expect(pianoRiceveRichieste({ subscriptionPlan: "monthly_elite", subscriptionStatus: "active" })).toBe(true);
+    expect(pianoRiceveRichieste({ subscriptionPlan: "monthly_pro", subscriptionStatus: "trialing" })).toBe(false);
+    expect(pianoRiceveRichieste({ subscriptionPlan: "monthly_pro", subscriptionStatus: "canceled" })).toBe(false);
+    expect(pianoRiceveRichieste({ subscriptionPlan: "free", subscriptionStatus: "active" })).toBe(false);
+    expect(pianoRiceveRichieste({ subscriptionPlan: null, subscriptionStatus: null })).toBe(false);
+  });
+});
+
+describe("scegliImprese", () => {
+  it("massimo 3, solo stesso mestiere, provincia, interruttore acceso e piano pagato", () => {
+    const scelte = scegliImprese(
+      [
+        impresa("a"),
+        impresa("b"),
+        impresa("c"),
+        impresa("d"),
+        impresa("spenta", { attive: false }),
+        impresa("altro-mestiere", { mestieri: ["idraulico"] }),
+        impresa("altra-provincia", { province: ["MI"] }),
+        impresa("in-prova", { subscriptionStatus: "trialing" }),
+      ],
+      richiesta,
+      () => 0,
+    );
+    expect(scelte.map((s) => s.userId)).toEqual(["a", "b", "c"]);
+  });
+  it("rotazione: prima chi non ha mai ricevuto, poi chi ha ricevuto meno di recente", () => {
+    const scelte = scegliImprese(
+      [
+        impresa("ieri", { ultimaRichiestaAt: new Date("2026-12-09") }),
+        impresa("mai"),
+        impresa("mese-scorso", { ultimaRichiestaAt: new Date("2026-11-10") }),
+        impresa("oggi", { ultimaRichiestaAt: new Date("2026-12-10") }),
+      ],
+      richiesta,
+      () => 0,
+    );
+    expect(scelte.map((s) => s.userId)).toEqual(["mai", "mese-scorso", "ieri"]);
+  });
+  it("mai all'impresa del cliente stesso", () => {
+    expect(scegliImprese([impresa("a", { email: "Anna@Example.it" })], richiesta)).toEqual([]);
+  });
+  it("nessuna impresa: lista vuota", () => {
+    expect(scegliImprese([], richiesta)).toEqual([]);
+  });
+});
+
+describe("noteLead", () => {
+  it("dice lavoro, zona, tempi, descrizione e il limite del consenso", () => {
+    const n = noteLead({ lavoro: "imbianchino", provincia: "BA", cap: "70121", tempi: "1-3-mesi", descrizione: "Tinteggiare 80 mq." });
+    expect(n).toContain("Tinteggiatura e pittura");
+    expect(n).toContain("Bari (BA), CAP 70121");
+    expect(n).toContain("Entro 1–3 mesi");
+    expect(n).toContain("Tinteggiare 80 mq.");
+    expect(n).toContain("non usare i suoi dati per altro");
+  });
+});

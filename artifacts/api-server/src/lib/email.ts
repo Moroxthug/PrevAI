@@ -472,43 +472,104 @@ export async function sendQuoteAcceptedEmail(params: {
 }
 
 /**
- * FUNNEL-2: conferma al cliente finale che ha chiesto un preventivo da
- * /richiedi-preventivo/. Dice cosa succede e porta sempre il link per
- * cancellare la richiesta (diritto alla cancellazione, art. 17 GDPR).
+ * FUNNEL-2/3: le email al cliente finale che ha chiesto un preventivo da
+ * /richiedi-preventivo/. Ogni email porta il link per cancellare la richiesta
+ * (art. 17 GDPR) e dice a chi è andata (art. 13: i destinatari).
+ *   · inviata   — subito, la richiesta è andata a 1–3 imprese
+ *   · in_attesa — subito, nessuna impresa copre ancora la zona
+ *   · trovate   — più tardi (cron), con "avvisatemi": ora qualcuno c'è
  */
-export async function sendRichiestaConfermaEmail(r: {
+export async function sendRichiestaClienteEmail(r: {
+  tipo: "inviata" | "in_attesa" | "trovate";
   email: string;
   nome: string;
   lavoro: string;
   provincia: string;
   cancellaUrl: string;
   eliminaDopo: Date;
+  avvisami: boolean;
+  imprese: Array<{ nome: string; telefono: string | null; email: string | null }>;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    logger.warn("RESEND_API_KEY not set — skipping request confirmation email");
+    logger.warn("RESEND_API_KEY not set — skipping request email to the customer");
     return;
   }
   const scade = r.eliminaDopo.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  const elencoImprese = r.imprese
+    .map((i) => `<li style="margin:0 0 6px;"><strong>${escapeHtml(i.nome)}</strong>${i.telefono ? ` · ${escapeHtml(i.telefono)}` : ""}${i.email ? ` · ${escapeHtml(i.email)}` : ""}</li>`)
+    .join("");
+  const corpo =
+    r.tipo === "in_attesa"
+      ? p(
+          r.avvisami
+            ? "Per ora nessuna impresa che usa PrevAI copre questo lavoro nella tua provincia. Ti scriviamo noi appena ce n'è una: in quel momento la richiesta parte da sola."
+            : "Per ora nessuna impresa che usa PrevAI copre questo lavoro nella tua provincia, quindi la richiesta non è andata a nessuno. Non devi fare altro: si cancella da sola.",
+        )
+      : p(r.tipo === "trovate" ? "Ora ci sono imprese della tua provincia che fanno questo lavoro: la tua richiesta è andata a loro. Ti contatteranno per email o per telefono." : "La tua richiesta è andata a queste imprese della tua provincia. Ti contatteranno per email o per telefono, per il sopralluogo o il preventivo.") +
+        `<ul style="margin:0 0 20px;padding-left:20px;font-size:15.5px;line-height:1.5;color:${C.ink};">${elencoImprese}</ul>`;
   const resend = new Resend(apiKey);
   await resend.emails.send({
     from: FROM,
     to: [r.email],
-    subject: "Abbiamo ricevuto la tua richiesta di preventivo",
+    subject: r.tipo === "trovate" ? "Abbiamo trovato imprese per la tua richiesta" : "Abbiamo ricevuto la tua richiesta di preventivo",
     html: layout({
-      title: "Richiesta di preventivo ricevuta",
-      heading: "Richiesta ricevuta",
-      lead: `Ciao ${r.nome.split(" ")[0]}, la tua richiesta è arrivata.`,
+      title: "Richiesta di preventivo",
+      heading: r.tipo === "trovate" ? "Imprese trovate" : "Richiesta ricevuta",
+      lead: `Ciao ${r.nome.split(" ")[0]}, ecco cosa succede alla tua richiesta.`,
       bodyHtml:
         infoTable([
           ["Lavoro", escapeHtml(r.lavoro)],
           ["Provincia", escapeHtml(r.provincia)],
         ]) +
-        p("La giriamo a un massimo di 3 imprese della tua provincia che fanno questo lavoro e usano PrevAI: ti contatteranno loro, per email o per telefono, per il sopralluogo o il preventivo. Non devi fare altro.") +
+        corpo +
         p(`La richiesta si cancella da sola il ${scade}. Se cambi idea, puoi cancellarla adesso:`) +
         button(r.cancellaUrl, "Cancella la mia richiesta", { variant: "ghost" }) +
         p(`Prima di firmare, leggi <a href="${MARKET.siteUrl}/blog/come-confrontare-preventivi-ristrutturazione/" style="color:${C.purple};">come confrontare i preventivi</a>.`, { muted: true, small: true }),
       footerHtml: `Ricevi questa email perché hai chiesto un preventivo su ${MARKET.domain}. Non ti scriveremo per altro.`,
+      signature: "Il team di PrevAI",
+    }),
+  });
+}
+
+/** FUNNEL-3: all'impresa, quando le arriva una richiesta di un cliente da PrevAI. */
+export async function sendRichiestaImpresaEmail(r: {
+  toEmail: string;
+  nomeCliente: string;
+  emailCliente: string;
+  telefonoCliente: string | null;
+  lavoro: string;
+  zona: string;
+  tempi: string;
+  descrizione: string;
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    logger.warn("RESEND_API_KEY not set — skipping request email to the business");
+    return;
+  }
+  const resend = new Resend(apiKey);
+  await resend.emails.send({
+    from: FROM,
+    to: [r.toEmail],
+    replyTo: r.emailCliente,
+    subject: `Nuova richiesta da PrevAI: ${r.lavoro}, ${r.zona}`,
+    html: layout({
+      title: "Nuova richiesta di preventivo",
+      heading: "Un cliente cerca un'impresa come la tua",
+      lead: `${r.lavoro} · ${r.zona}`,
+      bodyHtml:
+        infoTable([
+          ["Cliente", escapeHtml(r.nomeCliente)],
+          ["Email", escapeHtml(r.emailCliente)],
+          ["Telefono", r.telefonoCliente ? escapeHtml(r.telefonoCliente) : "—"],
+          ["Quando", escapeHtml(r.tempi)],
+        ]) +
+        quote(r.descrizione) +
+        p("La stessa richiesta è andata a non più di 3 imprese della zona. Rispondendo a questa email scrivi direttamente al cliente.") +
+        button(`${MARKET.siteUrl}/dashboard/leads`, "Apri nei contatti") +
+        p("Il cliente ha dato il consenso a essere contattato per questo lavoro: non usare i suoi dati per altro.", { muted: true, small: true }),
+      footerHtml: `Ricevi questa email perché in ${MARKET.brand} hai acceso "Ricevi richieste dei clienti" (Impostazioni → Richieste dei clienti).`,
       signature: "Il team di PrevAI",
     }),
   });

@@ -33,6 +33,8 @@ export const richiesteClientiTable = pgTable(
     /** Token del link "cancella la mia richiesta": mai l'id. */
     tokenCancella: text("token_cancella").notNull().$defaultFn(() => randomUUID()),
     eliminaDopo: timestamp("elimina_dopo", { withTimezone: true }).notNull(),
+    /** FUNNEL-3: quando abbiamo scritto al cliente che la richiesta è partita. */
+    avvisatoAt: timestamp("avvisato_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -40,4 +42,23 @@ export const richiesteClientiTable = pgTable(
     index("richieste_clienti_zona_idx").on(t.provincia, t.lavoro),
     index("richieste_clienti_scadenza_idx").on(t.eliminaDopo),
   ],
+);
+
+// FUNNEL-3 (riga 84): l'impresa sceglie se ricevere le richieste, per quali
+// mestieri e in quali province. Tabella a parte (non business_profiles) così il
+// profilo e i suoi tipi generati restano com'erano.
+export const richiesteImpreseTable = pgTable(
+  "richieste_imprese",
+  {
+    userId: text("user_id").primaryKey(),
+    attive: boolean("attive").notNull().default(false),
+    /** Slug di RICHIESTE_LAVORI. */
+    mestieri: jsonb("mestieri").$type<string[]>().notNull().default([]),
+    /** Sigle di provincia. */
+    province: jsonb("province").$type<string[]>().notNull().default([]),
+    /** Ultima richiesta ricevuta: chi ne ha avute meno di recente viene prima (rotazione). */
+    ultimaRichiestaAt: timestamp("ultima_richiesta_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (t) => [index("richieste_imprese_attive_idx").on(t.attive)],
 );
