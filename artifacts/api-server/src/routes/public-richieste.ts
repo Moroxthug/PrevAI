@@ -13,13 +13,16 @@ import { db, richiesteClientiTable } from "@workspace/db";
 import {
   RICHIESTE_CONSENSO_VERSIONE,
   RICHIESTE_TEMPI,
+  RICHIESTE_CONTEGGI_MINIMO,
+  celleVisibili,
+  conteggiPubblici,
   CAP_REGEX,
   isProvinceCode,
   isRichiestaLavoro,
   richiesteAperte,
   scadenzaRichiesta,
 } from "@workspace/config";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ipRateLimiter } from "../lib/rateLimit.js";
 import { logger } from "../lib/logger.js";
 import { inoltraRichiesta } from "../richieste/inoltro.js";
@@ -32,6 +35,7 @@ const invioLimiter = ipRateLimiter({
   max: 5,
   message: "Troppe richieste da questa connessione. Riprova tra un'ora.",
 });
+const conteggiLimiter = ipRateLimiter({ name: "richieste.conteggi", windowMs: 60_000, max: 60, message: "Troppe richieste. Riprova tra poco." });
 const cancellaLimiter = ipRateLimiter({ name: "richieste.cancella", windowMs: 15 * 60_000, max: 20, message: "Troppi tentativi. Riprova tra poco." });
 
 export const richiestaBody = z.object({
@@ -55,6 +59,28 @@ export const richiestaBody = z.object({
 
 router.get("/public/richieste/stato", (_req, res) => {
   res.json({ aperte: richiesteAperte(process.env), consensoVersione: RICHIESTE_CONSENSO_VERSIONE });
+});
+
+// FUNNEL-4: quante richieste per provincia e mestiere (le righe vivono 90 giorni,
+// quindi è la finestra degli ultimi 90). Solo celle da RICHIESTE_CONTEGGI_MINIMO in su, e solo
+// con D29 decisa (conteggiPubblici): altrimenti la risposta lo dice e non conta nulla.
+router.get("/public/richieste/conteggi", conteggiLimiter, async (_req, res) => {
+  if (!conteggiPubblici(process.env)) {
+    res.json({ pubblici: false, minimo: RICHIESTE_CONTEGGI_MINIMO, celle: [] });
+    return;
+  }
+  try {
+    const righe = await db
+      .select({ provincia: richiesteClientiTable.provincia, lavoro: richiesteClientiTable.lavoro, richieste: sql<number>`count(*)::int` })
+      .from(richiesteClientiTable)
+      .groupBy(richiesteClientiTable.provincia, richiesteClientiTable.lavoro)
+      .having(sql`count(*) >= ${RICHIESTE_CONTEGGI_MINIMO}`);
+    res.set("Cache-Control", "public, max-age=600");
+    res.json({ pubblici: true, minimo: RICHIESTE_CONTEGGI_MINIMO, celle: celleVisibili(righe) });
+  } catch (err) {
+    logger.error({ err }, "richieste: conteggi non letti");
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 router.post("/public/richieste", invioLimiter, async (req, res) => {

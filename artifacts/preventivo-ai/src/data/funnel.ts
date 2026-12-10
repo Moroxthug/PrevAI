@@ -2,12 +2,10 @@
 // pubblico — i clienti finali (chi deve far fare un lavoro) o le imprese (chi
 // usa PrevAI) — e chiude con l'invito giusto per quel pubblico.
 
-/**
- * Inoltro delle richieste dei clienti alle imprese (FUNNEL-2/3). Resta spento
- * finché il titolare non approva il testo privacy e il consenso (decisione D27):
- * fino ad allora nessun invito porta a /richiedi-preventivo/.
- */
-export const RICHIESTE_CLIENTI_ATTIVE = false;
+import { RICHIESTE_CLIENTI_ATTIVE } from "./richieste-attive";
+
+// La bandiera vive in richieste-attive.ts (FUNNEL-4); qui resta esportata per chi la importa da funnel.
+export { RICHIESTE_CLIENTI_ATTIVE };
 
 export type Pubblico = "clienti" | "imprese";
 

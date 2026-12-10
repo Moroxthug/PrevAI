@@ -1,4 +1,6 @@
 import { landingAmministrazioneIndicizzabile } from "./amministrazione-landing";
+// FUNNEL-4: solo la bandiera, non i testi della pagina (questo file è nel pacchetto comune).
+import { RICHIESTE_CLIENTI_ATTIVE } from "./richieste-attive";
 
 export interface PublicRoute {
   name: string;
@@ -41,11 +43,13 @@ const _PUBLIC_ROUTES = [
   // A-5: landing dell'add-on PrevAI Fisco. Esiste sempre, ma entra nella
   // sitemap solo quando l'offerta esce dalla bozza (vedi filtro sotto).
   { name: "FISCO", path: "/fisco", priority: "0.8", changefreq: "monthly", lastmod: "2026-09-23" },
+  // FUNNEL-4: le richieste dei clienti per le imprese. In sitemap solo quando il servizio apre (D27).
+  { name: "RICHIESTE_CLIENTI", path: "/imprese/richieste-clienti", priority: "0.8", changefreq: "weekly", lastmod: "2026-12-10" },
 ] as const satisfies ReadonlyArray<PublicRoute>;
 
 /** Full route objects used by generate-sitemap.ts */
 export const PUBLIC_ROUTES: ReadonlyArray<PublicRoute> = _PUBLIC_ROUTES.filter(
-  (r) => r.name !== "FISCO" || landingAmministrazioneIndicizzabile(),
+  (r) => (r.name !== "FISCO" || landingAmministrazioneIndicizzabile()) && (r.name !== "RICHIESTE_CLIENTI" || RICHIESTE_CLIENTI_ATTIVE),
 );
 
 /**

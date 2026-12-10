@@ -32,6 +32,8 @@ export const SSR_PAGES: ReadonlyArray<{ path: string; lang: Lang }> = [
   { path: "/mappa-sito", lang: "it" },
   // A-5: landing dell'add-on PrevAI Fisco.
   { path: "/fisco", lang: "it" },
+  // FUNNEL-4: richieste dei clienti, la pagina per le imprese.
+  { path: "/imprese/richieste-clienti", lang: "it" },
   // Phase 70: help centre index + every article.
   { path: "/help", lang: "it" },
   // POCKET-7: i video brevi.

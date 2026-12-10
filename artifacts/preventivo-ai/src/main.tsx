@@ -25,7 +25,7 @@ initPwa();
 const STATIC_SEO_RE = /^\/blog(?:\/.*)?\/?$/;
 // Pages rendered at build time by entry-server.tsx (keep in sync with SSR_PAGES there
 // and with the /preventivi/ loop in scripts/prerender-seo.ts).
-const SSR_PAGE_RE = /^\/(?:whatsapp|chi-siamo|contatti|privacy|termini|mappa-sito|fisco|help(?:\/[a-z0-9-]+)?|strumenti(?:\/[a-z0-9-]+)?|preventivi\/[a-z0-9-]+(?:\/[a-z0-9-]+)?)?\/?$/;
+const SSR_PAGE_RE = /^\/(?:whatsapp|chi-siamo|contatti|privacy|termini|mappa-sito|fisco|imprese\/richieste-clienti|help(?:\/[a-z0-9-]+)?|strumenti(?:\/[a-z0-9-]+)?|preventivi\/[a-z0-9-]+(?:\/[a-z0-9-]+)?)?\/?$/;
 
 const rootEl = document.getElementById("root")!;
 const pathname = window.location.pathname;

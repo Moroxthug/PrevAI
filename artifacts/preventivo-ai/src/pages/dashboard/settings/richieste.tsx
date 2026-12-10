@@ -72,7 +72,7 @@ export function RichiesteSection() {
   return (
     <SettingsSection
       title="Richieste dei clienti"
-      intro={`Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Mandiamo la richiesta a non più di ${RICHIESTE_MAX_IMPRESE} imprese di quel mestiere e di quella zona, a turno: la trovi nei Contatti, con un'email e una notifica.`}
+      intro={<>Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Mandiamo la richiesta a non più di {RICHIESTE_MAX_IMPRESE} imprese di quel mestiere e di quella zona, a turno: la trovi nei Contatti, con un'email e una notifica. <a href="/imprese/richieste-clienti/">Come funziona</a></>}
     >
       {!data.servizioAperto && (
         <div className="card sgroup" role="note" style={{ padding: "14px 18px", fontSize: 14.5, lineHeight: 1.55 }}>

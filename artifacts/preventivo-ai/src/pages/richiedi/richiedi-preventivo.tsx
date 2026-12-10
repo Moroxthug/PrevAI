@@ -53,6 +53,9 @@ export default function RichiediPreventivoPage() {
         <p style={{ fontSize: 17, color: "var(--muted-mk)", lineHeight: 1.6 }}>
           Descrivi il lavoro. Lo giriamo a un massimo di 3 imprese della tua provincia che fanno quel mestiere: ti contattano loro. Gratis e senza impegno.
         </p>
+        <p style={{ marginTop: 12, fontSize: 14 }}>
+          <a href="/imprese/richieste-clienti/" style={{ color: "var(--muted-mk)", textDecoration: "underline", textUnderlineOffset: 3 }}>Sei un'impresa? Ricevi queste richieste</a>
+        </p>
       </header>
       <section className="sec" style={{ paddingBlock: "clamp(8px, 2vw, 24px) clamp(48px, 6vw, 80px)" }}>
         <div className="wrap" style={{ maxWidth: 700 }}>

@@ -39,6 +39,7 @@ import {
   NOME_OFFERTA,
   landingAmministrazioneIndicizzabile,
 } from "../src/data/amministrazione-landing.js";
+import { FAQ_LANDING_RICHIESTE, LANDING_RICHIESTE_PATH, LANDING_RICHIESTE_SEO, landingRichiesteIndicizzabile } from "../src/data/richieste-landing.js";
 
 function testimonialText(key: string): string {
   return translations.it[`testimonials.${key}.text`] ?? "";
@@ -1140,7 +1141,26 @@ await buildStaticPageHtml({
   bodyHtml: stripHoistedHead(await renderPage("/fisco", "it")),
 });
 
-console.log(`  ✓ 7 SPA pages prerendered (chi-siamo, contatti, privacy, termini, whatsapp, mappa-sito, fisco)`);
+// FUNNEL-4: /imprese/richieste-clienti/ — noindex finché il servizio è chiuso (D27).
+await buildStaticPageHtml({
+  slug: "imprese/richieste-clienti",
+  title: LANDING_RICHIESTE_SEO.title,
+  description: LANDING_RICHIESTE_SEO.description,
+  path: LANDING_RICHIESTE_PATH,
+  noIndex: !landingRichiesteIndicizzabile(),
+  jsonLd: [
+    buildWebPageJsonLd("Richieste dei clienti", LANDING_RICHIESTE_SEO.description, LANDING_RICHIESTE_PATH),
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ_LANDING_RICHIESTE.map((f) => ({ "@type": "Question", name: f.domanda, acceptedAnswer: { "@type": "Answer", text: f.risposta } })),
+    },
+    buildBreadcrumbJsonLd("Richieste dei clienti", LANDING_RICHIESTE_PATH),
+  ],
+  bodyHtml: stripHoistedHead(await renderPage("/imprese/richieste-clienti", "it")),
+});
+
+console.log(`  ✓ 8 SPA pages prerendered (chi-siamo, contatti, privacy, termini, whatsapp, mappa-sito, fisco, imprese/richieste-clienti)`);
 
 // Phase 70: centro assistenza — indice + una pagina per articolo, resi dallo
 // stesso albero React (title/description del SeoHead della pagina sono quelli
@@ -1286,4 +1306,4 @@ console.log(`  ✓ ${STRUMENTI.length + 1} tool pages prerendered (/strumenti/)`
   console.log("  ✓ app.html (shell dell'app)");
 }
 
-console.log(`Prerendered ${count} pages total (1 homepage + SEO sector pages + ${BLOG_CATEGORIES.length} category pages + ${BLOG_ARTICLES.length + 1} blog pages + 7 SPA pages + ${HELP_ARTICLES.length + 1} help pages).`);
+console.log(`Prerendered ${count} pages total (1 homepage + SEO sector pages + ${BLOG_CATEGORIES.length} category pages + ${BLOG_ARTICLES.length + 1} blog pages + 8 SPA pages + ${HELP_ARTICLES.length + 1} help pages).`);

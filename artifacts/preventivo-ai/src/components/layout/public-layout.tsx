@@ -9,6 +9,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import SupportBot, { openSupportChat } from "@/components/support-bot";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { TRADE_LABELS } from "@/i18n/translations";
+import { RICHIESTE_CLIENTI_ATTIVE } from "@/data/richieste-attive";
 
 const ChevRight = () => (
   <svg className="chev" viewBox="0 0 16 16" fill="none"><path d="M5.5 3l5 5-5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -262,6 +263,8 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             <Link href="/contatti/">{t("footer.contact")}</Link>
             <Link href="/blog/">{t("footer.newsroom")}</Link>
             <Link href="/#reviews">{t("footer.reviews")}</Link>
+            {/* FUNNEL-4: solo quando il servizio è aperto (D27). */}
+            {RICHIESTE_CLIENTI_ATTIVE && <Link href="/imprese/richieste-clienti/">Richieste dei clienti</Link>}
           </FooterCol>
           <FooterCol title={t("footer.support")} folded={phone}>
             <Link href="/help/">{t("footer.helpCenter")}</Link>

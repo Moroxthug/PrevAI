@@ -34,6 +34,8 @@ const HelpVideosPage = lazy(() => import("@/pages/help/video"));
 const StrumentiIndexPage = lazy(() => import("@/pages/strumenti/index"));
 const StrumentoPage = lazy(() => import("@/pages/strumenti/[slug]"));
 const AmministrazioneLandingPage = lazy(() => import("@/pages/amministrazione"));
+// FUNNEL-4: la pagina per le imprese sulle richieste dei clienti.
+const RichiesteClientiLandingPage = lazy(() => import("@/pages/imprese/richieste-clienti"));
 
 import { PATHS } from "@/data/sitemap-routes";
 
@@ -235,6 +237,7 @@ function Router() {
       <Route path={PATHS.HOME} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><Home /></Suspense></PublicLayout>} />
       <Route path={PATHS.WHATSAPP} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><WhatsappPage /></Suspense></PublicLayout>} />
       <Route path={PATHS.FISCO} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><AmministrazioneLandingPage /></Suspense></PublicLayout>} />
+      <Route path={PATHS.RICHIESTE_CLIENTI} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><RichiesteClientiLandingPage /></Suspense></PublicLayout>} />
       <Route path={PATHS.CHI_SIAMO} component={() => <Suspense fallback={null}><ChiSiamoPage /></Suspense>} />
       <Route path={PATHS.CONTATTI} component={() => <Suspense fallback={null}><ContattiPage /></Suspense>} />
       <Route path="/richiedi-preventivo/cancella" component={() => <Suspense fallback={null}><CancellaRichiestaPage /></Suspense>} />

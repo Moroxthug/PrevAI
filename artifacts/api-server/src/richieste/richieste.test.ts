@@ -136,3 +136,23 @@ describe("noteLead", () => {
     expect(n).toContain("non usare i suoi dati per altro");
   });
 });
+
+// FUNNEL-4
+import { celleVisibili, conteggiPubblici } from "@workspace/config";
+
+describe("conteggi pubblici (D29)", () => {
+  it("spenti senza la variabile, o con il servizio chiuso", () => {
+    expect(conteggiPubblici({})).toBe(false);
+    expect(conteggiPubblici({ RICHIESTE_CONTEGGI_PUBBLICI: "true", NODE_ENV: "production" })).toBe(false);
+    expect(conteggiPubblici({ RICHIESTE_CONTEGGI_PUBBLICI: "true", RICHIESTE_CLIENTI_ATTIVE: "true", NODE_ENV: "development" })).toBe(true);
+  });
+  it("mostra solo celle da 5 in su, dalla più grande, mai lavori sconosciuti", () => {
+    const c = celleVisibili([
+      { provincia: "BA", lavoro: "imbianchino", richieste: 4 },
+      { provincia: "MI", lavoro: "idraulico", richieste: 5 },
+      { provincia: "RM", lavoro: "elettricista", richieste: 12 },
+      { provincia: "TO", lavoro: "astronauta", richieste: 40 },
+    ]);
+    expect(c.map((x) => `${x.provincia}-${x.richieste}`)).toEqual(["RM-12", "MI-5"]);
+  });
+});

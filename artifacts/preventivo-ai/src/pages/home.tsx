@@ -11,6 +11,7 @@ import { useScrollFade } from "@/hooks/use-scroll-fade";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { BLOG_INDEX } from "@/data/blog-index";
+import { RICHIESTE_CLIENTI_ATTIVE } from "@/data/richieste-attive";
 import { sectorLabel } from "@/data/seo-slugs";
 
 /** APP-1h (QuoteAI Phase 112): le domande che la home risolve, dalle stesse chiavi della pagina Contatti. */
@@ -401,6 +402,12 @@ export default function Home() {
             })}
           </ul>
           <p className="pt-more">Annuale: due mesi gratis. Senza abbonamento: un preventivo a {formatPrezzo(PREVENTIVI_SINGOLI.oneshot_clean.cents)}, cinque a {formatPrezzo(PREVENTIVI_SINGOLI.pack_5.cents)}, sempre senza marchio.</p>
+          {/* FUNNEL-4: solo quando il servizio è aperto (D27). */}
+          {RICHIESTE_CLIENTI_ATTIVE && (
+            <p className="pt-more">
+              <a href="/imprese/richieste-clienti/">Richieste dei clienti della tua zona incluse</a> in tutti i piani a pagamento: nessun costo a contatto.
+            </p>
+          )}
         </div>
       </ScrollSection>
 

@@ -70,3 +70,25 @@ export function richiesteAperte(env: { RICHIESTE_CLIENTI_ATTIVE?: string; NODE_E
   const bozza = RICHIESTE_CONSENSO_VERSIONE.endsWith("-bozza");
   return !bozza || env.NODE_ENV !== "production";
 }
+
+// ── FUNNEL-4 (riga 85): conteggi pubblici per provincia e mestiere ──────────
+
+/** Sotto questa soglia una cella non si mostra: niente numeri piccoli che dicono chi ha chiesto (D29). */
+export const RICHIESTE_CONTEGGI_MINIMO = 5;
+
+export type CellaConteggio = { provincia: string; lavoro: string; richieste: number };
+
+/** Tiene solo le celle da RICHIESTE_CONTEGGI_MINIMO in su, ordinate dalla più grande. */
+export function celleVisibili(celle: CellaConteggio[], minimo = RICHIESTE_CONTEGGI_MINIMO): CellaConteggio[] {
+  return celle
+    .filter((c) => c.richieste >= minimo && isRichiestaLavoro(c.lavoro))
+    .sort((a, b) => b.richieste - a.richieste || a.provincia.localeCompare(b.provincia) || a.lavoro.localeCompare(b.lavoro));
+}
+
+/**
+ * I conteggi si pubblicano solo con l'interruttore acceso (D29: decisione del
+ * titolare) e con il servizio aperto: senza richieste vere non c'è niente da contare.
+ */
+export function conteggiPubblici(env: { RICHIESTE_CONTEGGI_PUBBLICI?: string; RICHIESTE_CLIENTI_ATTIVE?: string; NODE_ENV?: string }): boolean {
+  return env.RICHIESTE_CONTEGGI_PUBBLICI === "true" && richiesteAperte(env);
+}
