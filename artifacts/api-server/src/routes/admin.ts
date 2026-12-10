@@ -1,4 +1,5 @@
 import { assistantCosts } from "../assistant/activity.js";
+import { periodoFunnel, rapportoFunnel } from "../funnel/rapporto.js";
 import { ASSISTANT_COST_ALERT_EUR_CENTS_PER_SEAT, PIANI_IN_ABBONAMENTO, prezzoPianoCents, type PianoInAbbonamento, PREZZI_PIANI } from "@workspace/config";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { fromNodeHeaders } from "better-auth/node";
@@ -1080,6 +1081,17 @@ router.get("/admin/assistant-costs", async (req, res) => {
     res.json({ ...(await assistantCosts({ month: m })), alertPerSeatEurCents: ASSISTANT_COST_ALERT_EUR_CENTS_PER_SEAT });
   } catch (err) {
     logger.error({ err }, "Admin assistant costs error");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/admin/funnel?giorni=7|30|90 — FUNNEL-6: iscrizioni per pagina d'ingresso, richieste dei
+// clienti, risposta delle imprese, email di recupero. Solo conteggi.
+router.get("/admin/funnel", async (req, res) => {
+  try {
+    res.json(await rapportoFunnel(periodoFunnel(req.query.giorni)));
+  } catch (err) {
+    logger.error({ err }, "Admin funnel report error");
     res.status(500).json({ error: "Internal server error" });
   }
 });

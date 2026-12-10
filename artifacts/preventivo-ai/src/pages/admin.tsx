@@ -1,5 +1,5 @@
 import "@/i18n/dashboard";
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, Fragment, lazy, Suspense } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
 import {
@@ -20,6 +20,8 @@ import { AdminTestPrezzo } from "@/components/admin-test-prezzo";
 import { AdminCommercialisti } from "@/components/admin-commercialisti";
 import { AdminAppBeta } from "@/components/admin-app-beta";
 import { AdminAssistantCosts } from "@/components/admin-assistant-costs";
+// FUNNEL-6: caricato solo quando si apre la scheda (la pagina admin è già oltre il budget).
+const AdminFunnel = lazy(() => import("@/components/admin-funnel"));
 import { AdminCampaigns } from "@/components/admin-campaigns";
 import { PREZZI_PIANI, formatPrezzo } from "@workspace/config";
 
@@ -91,7 +93,7 @@ type WidgetStats = {
 type AdminResponse = { success?: boolean; error?: string };
 
 type Settings = Record<string, string>;
-type Tab = "overview" | "users" | "widget" | "stripe" | "gsc" | "seo" | "settings" | "support" | "email-events" | "margin" | "incentives" | "addon" | "commercialisti" | "app-beta" | "assistant-costs" | "campaigns";
+type Tab = "overview" | "users" | "widget" | "stripe" | "gsc" | "seo" | "settings" | "support" | "email-events" | "margin" | "incentives" | "addon" | "commercialisti" | "app-beta" | "assistant-costs" | "campaigns" | "funnel";
 
 type IncentiveCatalogRow = {
   id: string;
@@ -862,6 +864,7 @@ export default function AdminPage() {
           <div className="bg-white rounded-2xl border border-slate-100 p-2 shadow-sm space-y-1">
             {[
               { id: "overview", label: t("admin.tabOverview"), icon: BarChart3 },
+              { id: "funnel", label: "Funnel", icon: TrendingUp },
               { id: "users", label: t("admin.tabUsers"), icon: Users },
               { id: "widget", label: t("admin.tabWidget"), icon: Zap },
               { id: "margin", label: "Costi e margine", icon: TrendingUp },
@@ -1600,6 +1603,7 @@ export default function AdminPage() {
           {tab === "app-beta" && <AdminAppBeta />}
           {tab === "assistant-costs" && <AdminAssistantCosts />}
           {tab === "campaigns" && <AdminCampaigns />}
+          {tab === "funnel" && <Suspense fallback={<p className="text-sm text-slate-500">Caricamento…</p>}><AdminFunnel /></Suspense>}
 
           {tab === "stripe" && (
             <div className="space-y-6">
