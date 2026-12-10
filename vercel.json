@@ -50,7 +50,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?:dashboard|onboarding|sign-in|sign-up|reset-password|studio|entra)(?:/.*)?)",
+      "source": "/((?:dashboard|onboarding|sign-in|sign-up|reset-password|studio|entra|richiedi-preventivo)(?:/.*)?)",
       "destination": "/app.html"
     },
     {

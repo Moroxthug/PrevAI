@@ -21,3 +21,4 @@ export * from "./telefono";
 export * from "./notifiche-push";
 export * from "./tetto-ia";
 export * from "./permessi";
+export * from "./richieste";

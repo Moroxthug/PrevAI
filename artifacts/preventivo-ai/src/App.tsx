@@ -24,6 +24,9 @@ const PrivacyPage = lazy(() => import("@/pages/privacy-policy"));
 const TermsPage = lazy(() => import("@/pages/terms"));
 const ChiSiamoPage = lazy(() => import("@/pages/chi-siamo"));
 const ContattiPage = lazy(() => import("@/pages/contatti"));
+// FUNNEL-2: richieste di preventivo dei clienti finali (servite da app.html, noindex).
+const RichiediPreventivoPage = lazy(() => import("@/pages/richiedi/richiedi-preventivo"));
+const CancellaRichiestaPage = lazy(() => import("@/pages/richiedi/cancella-richiesta"));
 const MappaSitoPage = lazy(() => import("@/pages/mappa-sito"));
 const HelpIndexPage = lazy(() => import("@/pages/help/index"));
 const HelpArticlePage = lazy(() => import("@/pages/help/[slug]"));
@@ -234,6 +237,8 @@ function Router() {
       <Route path={PATHS.FISCO} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><AmministrazioneLandingPage /></Suspense></PublicLayout>} />
       <Route path={PATHS.CHI_SIAMO} component={() => <Suspense fallback={null}><ChiSiamoPage /></Suspense>} />
       <Route path={PATHS.CONTATTI} component={() => <Suspense fallback={null}><ContattiPage /></Suspense>} />
+      <Route path="/richiedi-preventivo/cancella" component={() => <Suspense fallback={null}><CancellaRichiestaPage /></Suspense>} />
+      <Route path="/richiedi-preventivo" component={() => <Suspense fallback={null}><RichiediPreventivoPage /></Suspense>} />
       <Route path={PATHS.PRIVACY} component={() => <Suspense fallback={null}><PrivacyPage /></Suspense>} />
       <Route path={PATHS.TERMINI} component={() => <Suspense fallback={null}><TermsPage /></Suspense>} />
       {/* Percorsi PrevAI mantenuti come redirect verso gli URL v1 indicizzati */}

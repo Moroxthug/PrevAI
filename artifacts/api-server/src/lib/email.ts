@@ -470,3 +470,46 @@ export async function sendQuoteAcceptedEmail(params: {
   });
   logger.info({ to: params.toEmail, quoteNumber: params.quoteNumber }, "Quote accepted email sent");
 }
+
+/**
+ * FUNNEL-2: conferma al cliente finale che ha chiesto un preventivo da
+ * /richiedi-preventivo/. Dice cosa succede e porta sempre il link per
+ * cancellare la richiesta (diritto alla cancellazione, art. 17 GDPR).
+ */
+export async function sendRichiestaConfermaEmail(r: {
+  email: string;
+  nome: string;
+  lavoro: string;
+  provincia: string;
+  cancellaUrl: string;
+  eliminaDopo: Date;
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    logger.warn("RESEND_API_KEY not set — skipping request confirmation email");
+    return;
+  }
+  const scade = r.eliminaDopo.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  const resend = new Resend(apiKey);
+  await resend.emails.send({
+    from: FROM,
+    to: [r.email],
+    subject: "Abbiamo ricevuto la tua richiesta di preventivo",
+    html: layout({
+      title: "Richiesta di preventivo ricevuta",
+      heading: "Richiesta ricevuta",
+      lead: `Ciao ${r.nome.split(" ")[0]}, la tua richiesta è arrivata.`,
+      bodyHtml:
+        infoTable([
+          ["Lavoro", escapeHtml(r.lavoro)],
+          ["Provincia", escapeHtml(r.provincia)],
+        ]) +
+        p("La giriamo a un massimo di 3 imprese della tua provincia che fanno questo lavoro e usano PrevAI: ti contatteranno loro, per email o per telefono, per il sopralluogo o il preventivo. Non devi fare altro.") +
+        p(`La richiesta si cancella da sola il ${scade}. Se cambi idea, puoi cancellarla adesso:`) +
+        button(r.cancellaUrl, "Cancella la mia richiesta", { variant: "ghost" }) +
+        p(`Prima di firmare, leggi <a href="${MARKET.siteUrl}/blog/come-confrontare-preventivi-ristrutturazione/" style="color:${C.purple};">come confrontare i preventivi</a>.`, { muted: true, small: true }),
+      footerHtml: `Ricevi questa email perché hai chiesto un preventivo su ${MARKET.domain}. Non ti scriveremo per altro.`,
+      signature: "Il team di PrevAI",
+    }),
+  });
+}
