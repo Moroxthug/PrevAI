@@ -12,11 +12,12 @@ type Rapporto = {
   iscrizioni: { totale: number; conAttribuzione: number; perPagina: Array<{ pagina: string; iscritti: number; conPreventivo: number; paganti: number }>; perProvenienza: Conteggio[] };
   richieste: { totale: number; perStato: Conteggio[]; perProvincia: Conteggio[]; perLavoro: Conteggio[]; perOrigine: Conteggio[]; inAttesaAvvisami: number };
   risposte: { lead: number; lavorati: number; perImpresa: Array<{ userId: string; impresa: string | null; ricevute: number; lavorate: number }> };
+  incassi: { pagate: number; rimborsate: number; incassoCents: number };
   recupero: Array<{ sequenza: string; passo: number; inviate: number; poiPreventivo: number }>;
 };
 
 const PERIODI = [7, 30, 90] as const;
-const STATI: Record<string, string> = { nuova: "In lavorazione", inoltrata: "Inoltrate", senza_imprese: "Senza imprese" };
+const STATI: Record<string, string> = { nuova: "In lavorazione", aperta: "Da prendere", presa: "Prese", senza_imprese: "Senza imprese" };
 const EMAIL_RECUPERO: Record<string, string> = {
   "primo_preventivo-1": "Senza preventivo · giorno 1",
   "primo_preventivo-2": "Senza preventivo · giorno 4",
@@ -114,7 +115,7 @@ export default function AdminFunnel() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Kpi label="Iscritti" value={num(r.iscrizioni.totale)} note={`${pct(r.iscrizioni.conAttribuzione, r.iscrizioni.totale)} con pagina d'ingresso`} />
             <Kpi label="Richieste dei clienti" value={num(r.richieste.totale)} note={r.richieste.inAttesaAvvisami ? `${num(r.richieste.inAttesaAvvisami)} in attesa di un'impresa` : undefined} />
-            <Kpi label="Richieste alle imprese" value={num(r.risposte.lead)} note="lead da PrevAI" />
+            <Kpi label="Prese dalle imprese" value={num(r.risposte.lead)} note={r.incassi.pagate ? `${num(r.incassi.pagate)} a pagamento · ${(r.incassi.incassoCents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" })}${r.incassi.rimborsate ? ` · ${num(r.incassi.rimborsate)} rimborsate` : ""}` : "nessuna a pagamento"} />
             <Kpi label="Lavorate dalle imprese" value={pct(r.risposte.lavorati, r.risposte.lead)} note={r.risposte.lead ? `${num(r.risposte.lavorati)} su ${num(r.risposte.lead)}` : undefined} />
           </div>
 
@@ -190,7 +191,7 @@ export default function AdminFunnel() {
             )}
           </Card>
 
-          <Card title="Risposta delle imprese" sub="Lavorata = contattato, preventivo fatto o vinto. Le richieste nuove ancora da toccare restano fuori.">
+          <Card title="Risposta delle imprese" sub="Le richieste prese da ogni impresa. Lavorata = contattato, preventivo fatto o vinto.">
             {r.risposte.perImpresa.length === 0 ? (
               <Vuoto>Nessuna richiesta girata alle imprese nel periodo.</Vuoto>
             ) : (
@@ -199,7 +200,7 @@ export default function AdminFunnel() {
                   <thead>
                     <tr className="text-left text-xs text-slate-500">
                       <th className="py-2 pr-4">Impresa</th>
-                      <th className="py-2 pr-4 text-right">Ricevute</th>
+                      <th className="py-2 pr-4 text-right">Prese</th>
                       <th className="py-2 text-right">Lavorate</th>
                     </tr>
                   </thead>

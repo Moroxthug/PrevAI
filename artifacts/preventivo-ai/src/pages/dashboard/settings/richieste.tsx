@@ -1,12 +1,12 @@
-// FUNNEL-3 (riga 84): Vendere → Richieste dei clienti. L'impresa sceglie se
-// ricevere le richieste di /richiedi-preventivo/, per quali mestieri e in quali
-// province. Le richieste arrivano solo con un piano a pagamento attivo (D28) e
-// solo quando il servizio è aperto (D27): la sezione lo dice, non lo nasconde.
+// FUNNEL-3/7: Vendere → Richieste dei clienti. L'impresa sceglie se vedere le
+// richieste di /richiedi-preventivo/, per quali mestieri e in quali province.
+// Le vede con qualsiasi piano; prenderle è incluso da Capomastro in su, 5 € con
+// gli altri. Il servizio parte quando è aperto (D27): la sezione lo dice.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Loader2, X } from "lucide-react";
-import { PREZZI_PIANI, PROVINCE_ITALIANE, RICHIESTE_LAVORI, RICHIESTE_MAX_IMPRESE, provinceName } from "@workspace/config";
+import { PREZZI_PIANI, PROVINCE_ITALIANE, RICHIESTE_LAVORI, formatPrezzo, provinceName } from "@workspace/config";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { SettingsGroup, SettingsSection, ToggleRow } from "./ui";
@@ -21,7 +21,10 @@ type Stato = {
   mestieri: string[];
   province: string[];
   ultimaRichiestaAt: string | null;
-  pianoIdoneo: boolean;
+  costoCents: number;
+  prezzoCents: number;
+  priorita: boolean;
+  prioritaOre: number;
   servizioAperto: boolean;
 };
 
@@ -67,29 +70,31 @@ export function RichiesteSection() {
     }
   };
 
-  const nomiPiani = [PREZZI_PIANI.monthly_starter.nome, PREZZI_PIANI.monthly_clienti.nome, PREZZI_PIANI.monthly_pro.nome].join(", ");
 
   return (
     <SettingsSection
       title="Richieste dei clienti"
-      intro={<>Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Mandiamo la richiesta a non più di {RICHIESTE_MAX_IMPRESE} imprese di quel mestiere e di quella zona, a turno: la trovi nei Contatti, con un'email e una notifica. <a href="/imprese/richieste-clienti/">Come funziona</a></>}
+      intro={<>Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Le imprese della zona vedono la richiesta senza i contatti del cliente: la prima che la prende riceve nome, email e telefono, e la richiesta si chiude per le altre. Le trovi in <Link href="/dashboard/richieste">Richieste</Link>, con un'email e una notifica. <a href="/imprese/richieste-clienti/">Come funziona</a></>}
     >
       {!data.servizioAperto && (
         <div className="card sgroup" role="note" style={{ padding: "14px 18px", fontSize: 14.5, lineHeight: 1.55 }}>
           <strong>Il servizio apre a breve.</strong> Puoi già scegliere mestieri e zona: le richieste arrivano da quando parte.
         </div>
       )}
-      {!data.pianoIdoneo && (
-        <div className="card sgroup" role="note" style={{ padding: "14px 18px", fontSize: 14.5, lineHeight: 1.55 }}>
-          Le richieste dei clienti sono incluse nei piani a pagamento ({nomiPiani}), non nella prova.{" "}
-          <Link href="/dashboard/settings/plan">Vedi i piani</Link>
-        </div>
-      )}
+      <div className="card sgroup" role="note" style={{ padding: "14px 18px", fontSize: 14.5, lineHeight: 1.55 }}>
+        {data.priorita ? (
+          <>Con {PREZZI_PIANI.monthly_elite.nome} le richieste sono incluse e quelle nuove della tua zona le vedi <strong>in esclusiva per {data.prioritaOre} ore</strong>, prima delle altre imprese.</>
+        ) : data.costoCents === 0 ? (
+          <>Con il tuo piano le richieste sono <strong>incluse</strong>. Con {PREZZI_PIANI.monthly_elite.nome} vedi quelle nuove in esclusiva per {data.prioritaOre} ore. <Link href="/dashboard/settings/plan">Vedi i piani</Link></>
+        ) : (
+          <>Vedere le richieste è gratis; <strong>prenderne una costa {formatPrezzo(data.costoCents)}</strong>, solo quando la prendi. Con {PREZZI_PIANI.monthly_pro.nome} e {PREZZI_PIANI.monthly_elite.nome} sono incluse. <Link href="/dashboard/settings/plan">Vedi i piani</Link></>
+        )}
+      </div>
 
       <SettingsGroup>
         <ToggleRow
           label="Ricevi richieste dei clienti"
-          help="Spento: non ricevi niente, anche con mestieri e zona scelti."
+          help="Spento: non vedi le richieste e non ricevi avvisi, anche con mestieri e zona scelti."
           checked={bozza.attive}
           onChange={(attive) => setBozza((b) => b && { ...b, attive })}
         />

@@ -25,7 +25,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { ipRateLimiter } from "../lib/rateLimit.js";
 import { logger } from "../lib/logger.js";
-import { inoltraRichiesta } from "../richieste/inoltro.js";
+import { apriRichiesta } from "../richieste/inoltro.js";
 
 const router = Router();
 
@@ -112,7 +112,7 @@ router.post("/public/richieste", invioLimiter, async (req, res) => {
       .returning({ id: richiesteClientiTable.id });
     // FUNNEL-3: subito alle imprese della zona (o "in attesa"), con l'email al cliente.
     // Prima di rispondere: una funzione serverless può fermarsi appena ha risposto.
-    await inoltraRichiesta(riga!.id).catch((err) => logger.error({ err }, "richieste: inoltro non riuscito, la richiesta è salvata"));
+    await apriRichiesta(riga!.id).catch((err) => logger.error({ err }, "richieste: inoltro non riuscito, la richiesta è salvata"));
     res.status(201).json({ ok: true });
   } catch (err) {
     logger.error({ err }, "richieste: richiesta non salvata");

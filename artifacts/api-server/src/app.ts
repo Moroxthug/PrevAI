@@ -278,6 +278,22 @@ app.post(
     // cliente. I suoi eventi vanno al proprio flusso e **non** a quello del
     // piano: prima di A-5 un `customer.subscription.deleted` qualsiasi
     // riportava l'impresa al piano gratuito.
+    // FUNNEL-7: 5 € per prendere una richiesta di un cliente. Flusso a parte:
+    // niente piano né GA4 "purchase" di abbonamento. Se fallisce, 500 e Stripe
+    // riprova (la riga in richieste_acquisti rende il giro idempotente).
+    if (event.type === "checkout.session.completed" && event.data.object.metadata?.tipo === "richiesta_cliente") {
+      try {
+        const { pagamentoRichiestaCompletato } = await import("./richieste/pagamento");
+        const esito = await pagamentoRichiestaCompletato(event.data.object as Parameters<typeof pagamentoRichiestaCompletato>[0]);
+        logger.info({ sessionId: event.data.object.id, esito }, "Richiesta cliente: pagamento gestito");
+        res.status(200).json({ received: true });
+      } catch (richErr) {
+        logger.error({ err: richErr }, "Webhook richiesta cliente: errore");
+        res.status(500).json({ error: "Webhook processing error" });
+      }
+      return;
+    }
+
     const addons = await import("./addons/amministrazione");
     if (event.type.startsWith("customer.subscription.") && addons.eAbbonamentoAddon(event.data.object)) {
       try {

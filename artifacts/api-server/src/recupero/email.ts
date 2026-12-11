@@ -6,7 +6,7 @@
 // "primo_preventivo" non ha preventivi, quindi la prova di 7 giorni non è
 // ancora partita (parte con il primo preventivo, quotes/trial.ts).
 
-import { MARKET, PREZZI_PIANI, RICHIESTE_MAX_IMPRESE, formatPrezzo } from "@workspace/config";
+import { MARKET, PREZZI_PIANI, RICHIESTA_PREZZO_CENTS, formatPrezzo } from "@workspace/config";
 import { esc, layout, p, quote, steps } from "../lib/emailLayout.js";
 import { EXAMPLE_PROMPT, EXAMPLE_PRICES, pricesTable, withUtm } from "../lib/emailCampaign.js";
 import type { SequenzaId } from "./sequenze.js";
@@ -75,13 +75,13 @@ const CONTENUTI: Record<SequenzaId, Record<number, Contenuto>> = {
   zona: {
     1: {
       subject: "Le richieste dei clienti della tua zona",
-      preheader: "Imposta mestieri e province: le richieste arrivano con un piano a pagamento, senza costi a contatto.",
+      preheader: "Imposta mestieri e province: vedi le richieste della tua zona e prendi quelle che ti interessano.",
       heading: "Imposta mestieri e zona",
-      lead: `Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Giriamo la richiesta a non più di ${RICHIESTE_MAX_IMPRESE} imprese di quel mestiere, a turno.`,
+      lead: "Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Le imprese della zona la vedono: la prima che la prende riceve i contatti del cliente, da sola.",
       cta: { label: "Imposta mestieri e zona", path: "/dashboard/settings/richieste" },
       corpo: (link) =>
-        p(`nella prova le richieste non arrivano: arrivano con un piano a pagamento, da ${formatPrezzo(PREZZI_PIANI.monthly_starter.mensileCents)} al mese, senza nessun costo a contatto.`) +
-        p("Se imposti adesso mestieri e province, dal primo giorno di piano le richieste della tua zona arrivano a te.") +
+        p(`prendere una richiesta costa ${formatPrezzo(RICHIESTA_PREZZO_CENTS)}, e solo se la prendi. Con ${PREZZI_PIANI.monthly_pro.nome} (${formatPrezzo(PREZZI_PIANI.monthly_pro.mensileCents)} al mese) e ${PREZZI_PIANI.monthly_elite.nome} sono incluse.`) +
+        p("Se imposti adesso mestieri e province, ti avvisiamo appena arriva una richiesta della tua zona.") +
         p(`<a href="${esc(link("/imprese/richieste-clienti/"))}">Come funzionano le richieste dei clienti</a>`),
       perche: "sei in prova su PrevAI e non hai ancora impostato mestieri e zona",
     },

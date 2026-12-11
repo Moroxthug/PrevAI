@@ -36,8 +36,49 @@ export const RICHIESTE_TEMPI = [
 
 export type RichiestaTempi = (typeof RICHIESTE_TEMPI)[number]["id"];
 
-/** Quante imprese ricevono al massimo una richiesta (scelta del titolare, 2026-12-10). */
-export const RICHIESTE_MAX_IMPRESE = 3;
+// ── FUNNEL-7 (riga 88): la richiesta si "prende" (scelte del titolare, 2026-12-10) ──
+// Tutte le imprese della zona vedono il lavoro senza i contatti del cliente; la
+// prima che la prende riceve i contatti e la richiesta si chiude per le altre.
+// Inclusa da Capomastro in su; con gli altri piani (e senza piano) costa 5 €.
+// Su misura ha 2 ore di esclusiva sulle richieste nuove della sua zona.
+
+/** Prezzo di una richiesta presa, per chi non ce l'ha inclusa nel piano. */
+export const RICHIESTA_PREZZO_CENTS = 500;
+
+/** Piani con le richieste incluse (se attivi): Capomastro e Su misura. */
+export const PIANI_RICHIESTE_INCLUSE = ["monthly_pro", "monthly_elite"] as const;
+
+/** Piano con l'esclusiva sulle richieste nuove. */
+export const PIANO_PRIORITA_RICHIESTE = "monthly_elite";
+
+/** Ore di esclusiva per Su misura. */
+export const RICHIESTE_PRIORITA_ORE = 2;
+
+/** Minuti in cui una richiesta resta tenuta per chi sta pagando (la Checkout di Stripe vive 30 minuti). */
+export const RICHIESTE_RISERVA_MINUTI = 32;
+
+type PianoImpresa = { subscriptionPlan: string | null; subscriptionStatus: string | null };
+
+/** Quanto costa a questa impresa prendere una richiesta: 0 se inclusa nel piano. */
+export function costoRichiestaCents(p: PianoImpresa): number {
+  const inclusa = p.subscriptionStatus === "active" && (PIANI_RICHIESTE_INCLUSE as readonly string[]).includes(p.subscriptionPlan ?? "");
+  return inclusa ? 0 : RICHIESTA_PREZZO_CENTS;
+}
+
+/** Se questa impresa ha l'esclusiva sulle richieste nuove. */
+export function haPrioritaRichieste(p: PianoImpresa): boolean {
+  return p.subscriptionStatus === "active" && p.subscriptionPlan === PIANO_PRIORITA_RICHIESTE;
+}
+
+/** Fine dell'esclusiva: solo se in zona c'è almeno un'impresa Su misura, altrimenti nessuna attesa. */
+export function finePriorita(creata: Date, ciSonoPrioritarie: boolean): Date | null {
+  return ciSonoPrioritarie ? new Date(creata.getTime() + RICHIESTE_PRIORITA_ORE * 3_600_000) : null;
+}
+
+/** Se l'impresa può già prendere la richiesta: esclusiva finita, o è lei ad averla. */
+export function puoPrendere(r: { prioritaFino: Date | null }, p: PianoImpresa, ora = new Date()): boolean {
+  return !r.prioritaFino || r.prioritaFino.getTime() <= ora.getTime() || haPrioritaRichieste(p);
+}
 
 /** Dopo quanti giorni una richiesta si cancella da sola. */
 export const RICHIESTE_CONSERVAZIONE_GIORNI = 90;
@@ -51,10 +92,10 @@ export const RICHIESTE_CONSENSO_VERSIONE = "2026-12-10-bozza";
 
 /** Il testo esatto accanto alla casella del consenso. */
 export const RICHIESTE_CONSENSO_TESTO =
-  "Acconsento a che PrevAI invii la mia richiesta e i miei contatti a un massimo di 3 imprese della mia provincia che fanno questo lavoro, perché mi contattino per il preventivo. La richiesta si cancella da sola dopo 90 giorni, o prima con il link nell'email di conferma.";
+  "Acconsento a che PrevAI mostri la mia richiesta (lavoro, zona, tempi e descrizione, senza nome né contatti) alle imprese della mia provincia che fanno questo lavoro, e dia i miei contatti (nome, email e, se l'ho indicato, telefono) solo alla prima impresa che la prende, perché mi contatti per questo preventivo. La richiesta si cancella da sola dopo 90 giorni, o prima con il link nell'email di conferma.";
 
 export const RICHIESTE_AVVISAMI_TESTO =
-  "Se oggi nessuna impresa copre la mia zona, avvisatemi per email quando ce n'è una (entro i 90 giorni).";
+  "Se oggi nessuna impresa copre la mia zona, tenete la mia richiesta e mostratela alle imprese appena ce n'è una (entro 90 giorni), avvisandomi per email.";
 
 export function scadenzaRichiesta(creata: Date): Date {
   return new Date(creata.getTime() + RICHIESTE_CONSERVAZIONE_GIORNI * 86_400_000);

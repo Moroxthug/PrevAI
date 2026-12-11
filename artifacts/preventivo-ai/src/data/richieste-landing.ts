@@ -6,7 +6,7 @@
 // quanto si guadagna, percentuali di risposta). Si dice cosa fa il servizio e
 // con quali regole; i numeri veri arrivano dai conteggi, quando D29 li accende.
 
-import { PREZZI_PIANI, RICHIESTE_CONSERVAZIONE_GIORNI, RICHIESTE_LAVORI, RICHIESTE_MAX_IMPRESE, formatPrezzo } from "@workspace/config";
+import { PREZZI_PIANI, RICHIESTA_PREZZO_CENTS, RICHIESTE_CONSERVAZIONE_GIORNI, RICHIESTE_LAVORI, RICHIESTE_PRIORITA_ORE, formatPrezzo } from "@workspace/config";
 import { RICHIESTE_CLIENTI_ATTIVE } from "./funnel";
 
 export const LANDING_RICHIESTE_PATH = "/imprese/richieste-clienti/";
@@ -18,27 +18,31 @@ export function landingRichiesteIndicizzabile(): boolean {
 
 export const LANDING_RICHIESTE_SEO = {
   title: "Richieste di preventivo dei clienti della tua zona | PrevAI per le imprese",
-  description: `I clienti descrivono il lavoro su PrevAI e noi giriamo la richiesta a non più di ${RICHIESTE_MAX_IMPRESE} imprese di quel mestiere e di quella provincia, a turno. Inclusa nei piani a pagamento, mai a contatto.`,
+  description: `I clienti della tua zona descrivono il lavoro su PrevAI. La prima impresa che prende la richiesta riceve i contatti, da sola. Inclusa da ${PREZZI_PIANI.monthly_pro.nome} in su, ${formatPrezzo(RICHIESTA_PREZZO_CENTS)} con gli altri piani.`,
 };
 
-const PIANI_INCLUSI = [PREZZI_PIANI.monthly_starter, PREZZI_PIANI.monthly_clienti, PREZZI_PIANI.monthly_pro];
-
-export const PIANI_RICHIESTE = PIANI_INCLUSI.map((p) => ({ nome: p.nome, prezzo: formatPrezzo(p.mensileCents) }));
+/** FUNNEL-7: quanto costa prendere una richiesta, piano per piano. */
+export const PREZZO_RICHIESTA = formatPrezzo(RICHIESTA_PREZZO_CENTS);
+export const PIANI_RICHIESTE = [
+  { titolo: `${PREZZO_RICHIESTA}`, per: " a richiesta", testo: `Senza piano, ${PREZZI_PIANI.monthly_starter.nome} e ${PREZZI_PIANI.monthly_clienti.nome}: paghi solo quelle che prendi` },
+  { titolo: "Incluse", per: "", testo: `${PREZZI_PIANI.monthly_pro.nome}, ${formatPrezzo(PREZZI_PIANI.monthly_pro.mensileCents)} al mese: prendi tutte quelle che vuoi` },
+  { titolo: "Incluse", per: ` + ${RICHIESTE_PRIORITA_ORE} ore`, testo: `${PREZZI_PIANI.monthly_elite.nome}: vedi le richieste nuove in esclusiva per ${RICHIESTE_PRIORITA_ORE} ore` },
+];
 
 export type FaqRichieste = { domanda: string; risposta: string };
 
 export const FAQ_LANDING_RICHIESTE: readonly FaqRichieste[] = [
   {
     domanda: "Quanto costa ogni richiesta?",
-    risposta: `Niente. Le richieste sono incluse nei piani a pagamento (${PIANI_INCLUSI.map((p) => p.nome).join(", ")} e Su misura): non compri contatti e non ci sono crediti. Nella prova gratuita le richieste non arrivano.`,
+    risposta: `Vederle è gratis. Prenderne una costa ${PREZZO_RICHIESTA}, e solo quando la prendi: niente crediti da ricaricare. Con ${PREZZI_PIANI.monthly_pro.nome} e ${PREZZI_PIANI.monthly_elite.nome} sono incluse. Se paghi e nel frattempo un'altra impresa l'ha presa, ti rimborsiamo subito.`,
   },
   {
     domanda: "Quante richieste riceverò?",
     risposta: "Dipende da quanti clienti cercano il tuo mestiere nella tua provincia, e non promettiamo numeri. Quando avremo abbastanza richieste, questa pagina mostrerà quante ne arrivano per provincia e mestiere: solo numeri veri, e solo da 5 in su.",
   },
   {
-    domanda: "Chi decide quali imprese ricevono una richiesta?",
-    risposta: `Le regole, non un'asta. La richiesta va alle imprese che hanno acceso "Ricevi richieste", fanno quel mestiere e lavorano in quella provincia, al massimo ${RICHIESTE_MAX_IMPRESE}. Se sono di più, si va a turno: prima chi non ne ha ricevute da più tempo.`,
+    domanda: "Chi si prende la richiesta?",
+    risposta: `La prima impresa che la prende. La vedono tutte le imprese che hanno acceso "Ricevi richieste", fanno quel mestiere e lavorano in quella provincia, senza nome né contatti del cliente. Chi la prende riceve i contatti e la richiesta si chiude per le altre: il cliente viene chiamato da una sola impresa. Le imprese ${PREZZI_PIANI.monthly_elite.nome} vedono quelle nuove in esclusiva per ${RICHIESTE_PRIORITA_ORE} ore; se nessuna la prende, si apre a tutti.`,
   },
   {
     domanda: "Quali lavori e quali zone posso scegliere?",
@@ -46,11 +50,11 @@ export const FAQ_LANDING_RICHIESTE: readonly FaqRichieste[] = [
   },
   {
     domanda: "Come arriva la richiesta?",
-    risposta: "Nei tuoi Contatti di PrevAI, con lavoro, zona, tempi e la descrizione del cliente. Ti arrivano anche un'email e una notifica sul telefono. Rispondendo all'email scrivi direttamente al cliente, e il preventivo lo prepari nello stesso programma.",
+    risposta: "Ti avvisiamo con un'email e una notifica sul telefono: lavoro, zona, tempi e descrizione. La trovi in Richieste. Quando la prendi, il cliente entra nei tuoi Contatti con nome, email e telefono, e il preventivo lo prepari nello stesso programma.",
   },
   {
-    domanda: "Il cliente sa a chi è andata la sua richiesta?",
-    risposta: "Sì. Gli scriviamo il nome e i contatti delle imprese a cui l'abbiamo girata, così sa chi lo chiamerà.",
+    domanda: "Il cliente sa chi lo chiamerà?",
+    risposta: "Sì. Quando prendi la richiesta, gli scriviamo il nome e i contatti della tua impresa, così risponde a una chiamata che si aspetta.",
   },
   {
     domanda: "Cosa posso fare con i dati del cliente?",

@@ -54,7 +54,7 @@ export function invitoClienti(slug: string, settore?: string): InvitoClienti {
   if (RICHIESTE_CLIENTI_ATTIVE) {
     return {
       titolo: "Devi far fare questo lavoro?",
-      testo: "Descrivi il lavoro in due minuti: lo mandiamo a un massimo di 3 imprese della tua zona che usano PrevAI. Gratis e senza impegno.",
+      testo: "Descrivi il lavoro in due minuti: lo vedono le imprese della tua zona che usano PrevAI, e una sola ti chiama. Gratis e senza impegno.",
       primario: {
         href: settore ? `/richiedi-preventivo/?lavoro=${encodeURIComponent(settore)}` : "/richiedi-preventivo/",
         label: "Ricevi fino a 3 preventivi",

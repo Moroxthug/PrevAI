@@ -1,5 +1,7 @@
 # PrevAI — Due funnel: clienti finali e imprese
 
+> **2026-12-10, FUNNEL-7 (riga 88):** il modello "max 3 imprese a turno, incluso nei piani a pagamento" descritto sotto è superato. Ora la richiesta **si prende**: la vedono tutte le imprese della zona senza contatti, la prima che la prende la riceve da sola; inclusa con Capomastro e Su misura, 5 € con gli altri piani; Su misura ha 2 ore di esclusiva. Dettagli nel diario di PIANO-AZIONE.md.
+
 **Creato:** 2026-12-10 · righe **82–87** di `PIANO-AZIONE.md`, decisioni **D27–D29**.
 **Scelta del titolare (2026-12-10):** le richieste dei clienti finali vanno a **fino a 3 imprese PrevAI dello stesso mestiere e della stessa provincia**, **incluse nei piani a pagamento** (non si vendono a contatto).
 

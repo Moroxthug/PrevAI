@@ -46,6 +46,8 @@ export type RapportoFunnel = {
   };
   risposte: { lead: number; lavorati: number; perImpresa: RigaImpresa[] };
   recupero: RigaRecupero[];
+  /** FUNNEL-7: richieste prese a 5 € (e rimborsate perché presa da un'altra impresa). */
+  incassi: { pagate: number; rimborsate: number; incassoCents: number };
 };
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -113,8 +115,15 @@ export async function rapportoFunnel(giorni: PeriodoFunnel): Promise<RapportoFun
 
   const chiavi = (rows: Record<string, unknown>[]): RigaConteggio[] => rows.map((r) => ({ chiave: String(r.chiave), richieste: n(r.richieste) }));
 
+  const [inc] = await righe<Record<string, unknown>>(sql`
+    select count(*) filter (where esito = 'presa')::int as pagate,
+      count(*) filter (where esito = 'rimborsata')::int as rimborsate,
+      coalesce(sum(importo_cents) filter (where esito = 'presa'), 0)::int as incasso
+    from richieste_acquisti where created_at >= ${dal}`);
+
   return {
     giorni,
+    incassi: { pagate: n(inc?.pagate), rimborsate: n(inc?.rimborsate), incassoCents: n(inc?.incasso) },
     iscrizioni: {
       totale: n(tot?.totale),
       conAttribuzione: n(tot?.attr),

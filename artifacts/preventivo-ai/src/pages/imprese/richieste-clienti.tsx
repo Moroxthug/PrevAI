@@ -1,21 +1,21 @@
-// FUNNEL-4 (riga 85, docs/FUNNEL-PLAN.md): la pagina per le imprese sulle
-// richieste dei clienti. Resa al build (entry-server.tsx) e idratata; noindex
+// FUNNEL-4/7 (righe 85, 88): la pagina per le imprese sulle richieste dei
+// clienti (FUNNEL-7: la prima che la prende la riceve, da sola). Resa al build (entry-server.tsx) e idratata; noindex
 // e fuori dalla sitemap finché il servizio non apre (D27). I conteggi per
 // provincia arrivano dall'API solo quando il titolare li accende (D29): prima
 // la sezione dice onestamente che non ci sono ancora numeri da mostrare.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  ArrowRight, BadgeEuro, BellRing, Clock3, Eye, Inbox, MapPin, Repeat2, ShieldCheck, Users,
+  ArrowRight, BadgeEuro, BellRing, Clock3, Crown, Eye, Hand, Inbox, MapPin, ShieldCheck,
 } from "lucide-react";
-import { RICHIESTE_CONSERVAZIONE_GIORNI, RICHIESTE_LAVORI, RICHIESTE_MAX_IMPRESE, provinceName, type CellaConteggio } from "@workspace/config";
+import { PREZZI_PIANI, RICHIESTE_CONSERVAZIONE_GIORNI, RICHIESTE_LAVORI, RICHIESTE_PRIORITA_ORE, provinceName, type CellaConteggio } from "@workspace/config";
 import { SeoHead } from "@/components/seo-head";
 import { FaqList } from "@/components/faq-list";
 import { useAuth } from "@/hooks/use-auth";
 import { useNoIndex } from "@/hooks/use-no-index";
 import { RICHIESTE_CLIENTI_ATTIVE } from "@/data/funnel";
 import {
-  FAQ_LANDING_RICHIESTE, LANDING_RICHIESTE_PATH, LANDING_RICHIESTE_SEO, PIANI_RICHIESTE, landingRichiesteIndicizzabile,
+  FAQ_LANDING_RICHIESTE, LANDING_RICHIESTE_PATH, LANDING_RICHIESTE_SEO, PIANI_RICHIESTE, PREZZO_RICHIESTA, landingRichiesteIndicizzabile,
 } from "@/data/richieste-landing";
 
 const API_CONTEGGI = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/public/richieste/conteggi`;
@@ -24,15 +24,15 @@ const etichetta = (slug: string) => RICHIESTE_LAVORI.find((l) => l.slug === slug
 const PASSI = [
   { titolo: "Scegli mestieri e zona", testo: "In Impostazioni → Richieste dei clienti: i lavori che fai e fino a 10 province. Un interruttore e sei dentro." },
   { titolo: "Il cliente descrive il lavoro", testo: "Su PrevAI, gratis: cosa c'è da fare, dove e quando. Dà il consenso a essere contattato dalle imprese della zona." },
-  { titolo: "La richiesta arriva a te", testo: "Nei tuoi Contatti, con email e notifica sul telefono. Rispondi al cliente e prepari il preventivo nello stesso posto." },
+  { titolo: "Chi la prende per primo, la ha", testo: "Ti avvisiamo con email e notifica. Prendila e il cliente entra nei tuoi Contatti con email e telefono: solo nei tuoi." },
 ];
 
 const REGOLE = [
-  { icon: Users, tono: "g", titolo: `Al massimo ${RICHIESTE_MAX_IMPRESE} imprese`, testo: "Ogni richiesta va a poche imprese, non a un elenco intero." },
-  { icon: Repeat2, tono: "t", titolo: "A turno, non all'asta", testo: "Prima chi non ne ha ricevute da più tempo. Nessuno paga per passare davanti." },
-  { icon: BadgeEuro, tono: "p", titolo: "Incluse nel piano", testo: "Niente crediti, niente costo a contatto. Paghi il piano e basta." },
+  { icon: Hand, tono: "g", titolo: "Una richiesta, una impresa", testo: "La prima che la prende riceve i contatti. Il cliente non viene chiamato da dieci imprese." },
+  { icon: Crown, tono: "t", titolo: `Su misura: ${RICHIESTE_PRIORITA_ORE} ore prima`, testo: `Le richieste nuove le vedono prima le imprese ${PREZZI_PIANI.monthly_elite.nome}. Poi si aprono a tutti.` },
+  { icon: BadgeEuro, tono: "p", titolo: `${PREZZO_RICHIESTA} solo se la prendi`, testo: `Vederle è gratis. Con ${PREZZI_PIANI.monthly_pro.nome} e ${PREZZI_PIANI.monthly_elite.nome} sono incluse.` },
   { icon: ShieldCheck, tono: "g", titolo: "Solo con il consenso", testo: "Il cliente accetta di essere contattato per quel lavoro, con un testo che registriamo." },
-  { icon: Eye, tono: "t", titolo: "Il cliente sa chi sei", testo: "Gli scriviamo nome e contatti delle imprese che lo chiameranno." },
+  { icon: Eye, tono: "t", titolo: "Il cliente sa chi sei", testo: "Quando la prendi, gli scriviamo nome e contatti della tua impresa." },
   { icon: Clock3, tono: "p", titolo: `Via dopo ${RICHIESTE_CONSERVAZIONE_GIORNI} giorni`, testo: "La richiesta si cancella da sola, o prima con un clic del cliente." },
 ];
 
@@ -58,10 +58,10 @@ export default function RichiesteClientiLandingPage() {
             </p>
             <h1 style={{ marginTop: 18 }}>
               Clienti della tua zona.{" "}
-              <span className="rc-accent">Senza comprare contatti.</span>
+              <span className="rc-accent">Uno a te, non a dieci.</span>
             </h1>
             <p className="lead">
-              Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Giriamo la richiesta a non più di {RICHIESTE_MAX_IMPRESE} imprese di quel mestiere, a turno. È inclusa nel tuo piano.
+              Chi cerca un'impresa su PrevAI descrive il lavoro e la provincia. Le imprese della zona lo vedono: la prima che prende la richiesta riceve i contatti del cliente, e per le altre si chiude.
             </p>
             <div className="hero-cta">
               <Link href={cta} className="btn btn-white">{ctaTesto}</Link>
@@ -69,8 +69,8 @@ export default function RichiesteClientiLandingPage() {
             </div>
             <p className="hero-note">
               {RICHIESTE_CLIENTI_ATTIVE
-                ? `Incluse da ${PIANI_RICHIESTE[0]!.prezzo} al mese · Nessun costo a contatto · Massimo ${RICHIESTE_MAX_IMPRESE} imprese per richiesta`
-                : "Il servizio apre a breve: puoi già scegliere mestieri e zona, e le richieste arrivano da quando parte."}
+                ? `${PREZZO_RICHIESTA} a richiesta presa · Incluse con ${PREZZI_PIANI.monthly_pro.nome} e ${PREZZI_PIANI.monthly_elite.nome} · Un cliente, una impresa`
+                : "Il servizio apre a breve: puoi già scegliere mestieri e zona, e ti avvisiamo dalla prima richiesta."}
             </p>
           </div>
           <RichiestaMock />
@@ -104,8 +104,8 @@ export default function RichiesteClientiLandingPage() {
           <div className="sec-head">
             <div>
               <span className="eyebrow grey">Le regole</span>
-              <h2 className="h2">Poche imprese per richiesta, e tutte alla pari</h2>
-              <p className="sec-sub">Le stesse regole per tutti, scritte qui. Nessuno compra la precedenza.</p>
+              <h2 className="h2">Una richiesta, una impresa: chi arriva prima</h2>
+              <p className="sec-sub">Le stesse regole per tutti, scritte qui.</p>
             </div>
           </div>
           <div className="rc-rules">
@@ -130,20 +130,16 @@ export default function RichiesteClientiLandingPage() {
         <div className="wrap">
           <div style={{ maxWidth: 720 }}>
             <span className="eyebrow on-dark">Quanto costa</span>
-            <h2 className="h2" style={{ margin: "14px 0" }}>Le richieste non si pagano. Sono nel piano.</h2>
-            <p className="lead">Nessun credito da ricaricare e nessun prezzo per contatto. Nella prova gratuita le richieste non arrivano: arrivano dal primo mese di piano.</p>
+            <h2 className="h2" style={{ margin: "14px 0" }}>Vederle è gratis. Paghi solo quelle che prendi.</h2>
+            <p className="lead">Niente crediti da ricaricare e niente abbonamento obbligatorio. Se paghi e un'altra impresa l'ha presa un attimo prima, ti rimborsiamo subito.</p>
           </div>
           <div className="stat-grid rc-plans">
             {PIANI_RICHIESTE.map((p) => (
-              <div key={p.nome} className="stat">
-                <b>{p.prezzo}<em className="rc-per"> /mese</em></b>
-                <span>{p.nome} · richieste incluse</span>
+              <div key={p.testo} className="stat">
+                <b>{p.titolo}{p.per && <em className="rc-per">{p.per}</em>}</b>
+                <span>{p.testo}</span>
               </div>
             ))}
-            <div className="stat">
-              <b><em>Su misura</em></b>
-              <span>Più squadre · richieste incluse</span>
-            </div>
           </div>
           <div style={{ marginTop: 36 }}>
             <a href="/#plans" className="cta-link rc-link-dark">Confronta i piani <ArrowRight className="chev" aria-hidden="true" /></a>
@@ -170,7 +166,7 @@ export default function RichiesteClientiLandingPage() {
             <Link href={cta} className="btn btn-white">{ctaTesto}</Link>
             <a href="/richiedi-preventivo/" className="btn btn-outline-light">Guarda cosa vede il cliente</a>
           </div>
-          <p className="cta-fine">Prova gratuita di 7 giorni · Nessuna carta di credito · Le richieste arrivano con un piano a pagamento</p>
+          <p className="cta-fine">Prova gratuita di 7 giorni · Nessuna carta di credito · {PREZZO_RICHIESTA} solo per le richieste che prendi</p>
         </div>
       </section>
     </div>
@@ -180,25 +176,25 @@ export default function RichiesteClientiLandingPage() {
 /** L'esempio a destra nell'eroe: come arriva una richiesta nei Contatti. Marcato come esempio. */
 function RichiestaMock() {
   return (
-    <div className="rc-mock" aria-label="Esempio di richiesta come arriva nei Contatti">
+    <div className="rc-mock" aria-label="Esempio di richiesta da prendere">
       <div className="rc-toast" aria-hidden="true">
         <span className="rc-toast-ic"><BellRing className="h-4 w-4" /></span>
         <span>
-          <b>Nuova richiesta da PrevAI</b>
+          <b>Nuova richiesta nella tua zona</b>
           <small>Tinteggiatura e pittura · Bari</small>
         </span>
       </div>
       <div className="doc-mock">
         <div className="dm-bar">
           <Inbox className="h-4 w-4" style={{ color: "var(--navy)" }} aria-hidden="true" />
-          <b>Contatti · Nuova</b>
+          <b>Richieste · Da prendere</b>
           <span className="chip chip-grey">Esempio</span>
         </div>
         <div className="dm-body">
           <div className="dm-co">
             <div>
-              <b>Anna B.</b>
-              Tinteggiatura e pittura
+              <b>Tinteggiatura e pittura</b>
+              Nome e contatti dopo averla presa
             </div>
             <div style={{ textAlign: "right" }}>
               <b><MapPin className="inline h-3.5 w-3.5" aria-hidden="true" /> Bari</b>
@@ -206,12 +202,12 @@ function RichiestaMock() {
             </div>
           </div>
           <div className="dm-row"><span>Quando</span><span className="v">Entro 1–3 mesi</span></div>
-          <div className="dm-row"><span>Inviata a</span><span className="v">3 imprese della zona</span></div>
+          <div className="dm-row"><span>Chi la prende</span><span className="v">La prima impresa</span></div>
           <p className="rc-quote">“Tre camere, soggiorno e corridoio, circa 80 mq. Pareti in buono stato, una con un po' di muffa.”</p>
         </div>
         <div className="dm-chips">
           <span className="chip chip-green">Consenso registrato</span>
-          <span className="chip chip-teal">Rispondi dall'email</span>
+          <span className="chip chip-teal">Prendo io</span>
           <span className="chip chip-purple">Preventivo in 30 secondi</span>
         </div>
       </div>
@@ -286,7 +282,7 @@ function ConteggiSection() {
             <div>
               <b>Qui vedrai quante richieste arrivano nella tua provincia</b>
               <p>
-                Mostriamo solo numeri veri: una provincia compare quando un mestiere arriva ad almeno {dati?.minimo ?? 5} richieste. {RICHIESTE_CLIENTI_ATTIVE ? "Stiamo raccogliendo le prime." : "Il conteggio parte con il servizio."} Intanto puoi scegliere mestieri e zona, così le prime richieste della tua provincia arrivano a te.
+                Mostriamo solo numeri veri: una provincia compare quando un mestiere arriva ad almeno {dati?.minimo ?? 5} richieste. {RICHIESTE_CLIENTI_ATTIVE ? "Stiamo raccogliendo le prime." : "Il conteggio parte con il servizio."} Intanto puoi scegliere mestieri e zona, così ti avvisiamo dalla prima richiesta della tua provincia.
               </p>
             </div>
           </div>

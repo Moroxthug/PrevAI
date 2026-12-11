@@ -58,6 +58,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     "signature.typePlaceholder": "Scrivi nome e cognome",
     "dashboard.nav.jobs": "Cantieri",
     "dashboard.nav.leads": "Lead",
+    "dashboard.nav.richieste": "Richieste",
     "leads.filter.all": "Tutti",
     "imports.dropFiles": "Trascina qui i file, oppure clicca per scegliere",
     "imports.deleteBatch": "Elimina importazione",

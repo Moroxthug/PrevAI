@@ -50,6 +50,8 @@ const AnalyticsPage = lazy(() => import("@/pages/dashboard/analytics"));
 const AdminPage = lazy(() => import("@/pages/admin"));
 const ClientsPage = lazy(() => import("@/pages/dashboard/clients/index"));
 const LeadsListPage = lazy(() => import("@/pages/dashboard/leads/index"));
+// FUNNEL-7: le richieste dei clienti della zona, da prendere.
+const RichiestePage = lazy(() => import("@/pages/dashboard/richieste"));
 const ImportsPage = lazy(() => import("@/pages/dashboard/imports/index"));
 const ClientDetailPage = lazy(() => import("@/pages/dashboard/clients/[name]"));
 const InvoicesPage = lazy(() => import("@/pages/dashboard/invoices"));
@@ -199,6 +201,7 @@ function DashboardShell() {
               <Route path="/dashboard/clients/:id" component={ClientDetailPage} />
               <Route path="/dashboard/clients" component={ClientsPage} />
               <Route path="/dashboard/leads" component={LeadsListPage} />
+              <Route path="/dashboard/richieste" component={RichiestePage} />
               <Route path="/dashboard/imports" component={ImportsPage} />
               <Route path="/dashboard/contracts/:id" component={ContractDetailPage} />
               <Route path="/dashboard/contracts" component={ContractsListPage} />

@@ -1,5 +1,5 @@
 // FUNNEL-2 (riga 83, docs/FUNNEL-PLAN.md §2): il cliente finale descrive il
-// lavoro e lo giriamo a max 3 imprese della sua provincia (FUNNEL-3).
+// lavoro; le imprese della sua provincia lo vedono senza i contatti e la prima che lo prende lo chiama (FUNNEL-7).
 // Finché il servizio è chiuso (D27, l'API lo dice in /public/richieste/stato)
 // la pagina non mostra il modulo: rimanda alle guide e ai calcolatori.
 import { useEffect, useState, type FormEvent } from "react";
@@ -44,14 +44,14 @@ export default function RichiediPreventivoPage() {
     <PublicLayout>
       <SeoHead
         title="Richiedi un preventivo a imprese della tua zona | PrevAI"
-        description="Descrivi il lavoro: lo giriamo a un massimo di 3 imprese della tua provincia che fanno quel mestiere. Gratis, senza impegno."
+        description="Descrivi il lavoro: lo vedono le imprese della tua provincia che fanno quel mestiere, e una sola ti chiama. Gratis, senza impegno."
         canonical="https://prevai.it/richiedi-preventivo/"
         noIndex
       />
       <header className="wrap" style={{ maxWidth: 700, paddingBlock: "clamp(40px, 6vw, 72px) clamp(16px, 2vw, 24px)", textAlign: "center" }}>
         <h1 className="h2" style={{ marginBottom: 14 }}>Richiedi un preventivo</h1>
         <p style={{ fontSize: 17, color: "var(--muted-mk)", lineHeight: 1.6 }}>
-          Descrivi il lavoro. Lo giriamo a un massimo di 3 imprese della tua provincia che fanno quel mestiere: ti contattano loro. Gratis e senza impegno.
+          Descrivi il lavoro. Lo vedono le imprese della tua provincia che fanno quel mestiere, senza il tuo nome né i tuoi contatti: la prima che lo prende ti chiama, e solo lei. Gratis e senza impegno.
         </p>
         <p style={{ marginTop: 12, fontSize: 14 }}>
           <a href="/imprese/richieste-clienti/" style={{ color: "var(--muted-mk)", textDecoration: "underline", textUnderlineOffset: 3 }}>Sei un'impresa? Ricevi queste richieste</a>
@@ -138,7 +138,7 @@ function Modulo({ consensoVersione }: { consensoVersione: string }) {
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" /> Richiesta inviata
         </p>
         <p style={{ fontSize: 15.5, color: "var(--muted-mk)", lineHeight: 1.6 }}>
-          Ti abbiamo mandato un'email di conferma con il link per cancellarla quando vuoi. Le imprese ti contatteranno per email o per telefono. Prima di firmare, leggi{" "}
+          Ti abbiamo mandato un'email di conferma con il link per cancellarla quando vuoi. Quando un'impresa la prende, ti scriviamo chi è: ti chiamerà solo lei. Prima di firmare, leggi{" "}
           <a href="/blog/come-confrontare-preventivi-ristrutturazione/">come confrontare i preventivi</a>.
         </p>
       </div>
@@ -170,8 +170,12 @@ function Modulo({ consensoVersione }: { consensoVersione: string }) {
           rows={5}
           className="w-full rounded-[var(--radius-sm)] border p-3 text-sm"
           placeholder="Es. tinteggiare un appartamento di 80 mq: tre camere, soggiorno e corridoio. Pareti in buono stato."
+          aria-describedby="descrizione-nota"
           {...campo("descrizione")}
         />
+        <span id="descrizione-nota" style={{ display: "block", fontWeight: 400, fontSize: 13, color: "var(--muted-mk)", marginTop: 4 }}>
+          Le imprese leggono la descrizione prima di prendere la richiesta: non scrivere qui nome, indirizzo o telefono.
+        </span>
       </label>
       <label className="text-sm font-medium">Quando?
         <select required className={SELECT} {...campo("tempi")}>

@@ -1,7 +1,7 @@
 import { statoOffertaLocale } from "@/lib/addons-api";
 import "@/i18n/dashboard";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, FileText, Landmark, BarChart3, Settings, ChevronLeft, ChevronRight, Plus, LogOut, User, CreditCard, Building2, ChevronDown, BookOpen, Users, Receipt, Briefcase, FolderOpen, FileSignature, HardHat, Sparkles, Check, Target, UploadCloud, Search, Archive, PiggyBank, UserRound, Bug, CalendarDays } from "lucide-react";
+import { LayoutDashboard, FileText, Landmark, BarChart3, Settings, ChevronLeft, ChevronRight, Plus, LogOut, User, CreditCard, Building2, ChevronDown, BookOpen, Users, Receipt, Briefcase, FolderOpen, FileSignature, HardHat, Sparkles, Check, Target, UploadCloud, Search, Archive, PiggyBank, UserRound, Bug, CalendarDays, Inbox } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { teamMembersApi } from "@/lib/team-members-api";
 import { securityApi } from "@/lib/security-api";
@@ -39,6 +39,7 @@ import { queryClient as appQueryClient } from "@/lib/query-client";
 startPersisting(appQueryClient);
 import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
 import { pianoPagante } from "@workspace/config";
+import { RICHIESTE_CLIENTI_ATTIVE } from "@/data/richieste-attive";
 
 /** Section groupings for the sidebar rail — purely presentational, doesn't affect routing or access. */
 const NAV_GROUPS = ["overview", "sales", "delivery", "insights", "workspace"] as const;
@@ -50,6 +51,8 @@ function useNavItems() {
     { href: "/dashboard/quotes", labelKey: "dashboard.nav.quotes", icon: FileText, exact: false, proOnly: false, comingSoon: false, group: "sales" },
     { href: "/dashboard/clients", labelKey: "dashboard.nav.clients", icon: Users, exact: false, proOnly: false, comingSoon: false, group: "sales" },
     { href: "/dashboard/leads", labelKey: "dashboard.nav.leads", icon: Target, exact: false, proOnly: false, comingSoon: false, group: "sales" },
+    // FUNNEL-7: in menu quando il servizio è aperto (D27), e in sviluppo per provarlo.
+    ...(RICHIESTE_CLIENTI_ATTIVE || import.meta.env.DEV ? [{ href: "/dashboard/richieste", labelKey: "dashboard.nav.richieste", icon: Inbox, exact: false, proOnly: false, comingSoon: false, group: "sales" }] : []),
     { href: "/dashboard/contracts", labelKey: "dashboard.nav.contracts", icon: FileSignature, exact: false, proOnly: true, feature: "contracts" as ProductFeature, comingSoon: false, group: "sales" },
     { href: "/dashboard/jobs", labelKey: "dashboard.nav.jobs", icon: Briefcase, exact: false, proOnly: true, feature: "jobs" as ProductFeature, comingSoon: false, group: "delivery" },
     { href: "/dashboard/schedule", labelKey: "dashboard.nav.schedule", icon: CalendarDays, exact: false, proOnly: true, feature: "jobs" as ProductFeature, comingSoon: false, group: "delivery" },

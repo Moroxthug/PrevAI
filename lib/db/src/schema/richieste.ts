@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid, boolean, jsonb, index, uniqueIndex, integer } from "drizzle-orm/pg-core";
 import { randomUUID } from "crypto";
 
 // FUNNEL-2 (riga 83, docs/FUNNEL-PLAN.md §2): la richiesta di preventivo di un
@@ -6,7 +6,9 @@ import { randomUUID } from "crypto";
 // max 3 imprese (FUNNEL-3) solo con il consenso registrato qui. Si cancella da
 // sola a `elimina_dopo` (90 giorni) o prima, con il link dell'email.
 
-export const RICHIESTE_STATI = ["nuova", "inoltrata", "senza_imprese"] as const;
+// FUNNEL-7 (riga 88): "aperta" = visibile alle imprese della zona senza i
+// contatti; "presa" = una sola impresa l'ha presa e ha i contatti.
+export const RICHIESTE_STATI = ["nuova", "aperta", "presa", "senza_imprese"] as const;
 export type RichiestaStato = (typeof RICHIESTE_STATI)[number];
 
 export const richiesteClientiTable = pgTable(
@@ -26,8 +28,16 @@ export const richiesteClientiTable = pgTable(
     consensoAt: timestamp("consenso_at", { withTimezone: true }).notNull().defaultNow(),
     avvisami: boolean("avvisami").notNull().default(false),
     stato: text("stato", { enum: RICHIESTE_STATI }).notNull().default("nuova"),
-    /** user_id delle imprese a cui è andata (FUNNEL-3). */
+    /** user_id delle imprese avvisate quando la richiesta si è aperta. */
     inoltrataA: jsonb("inoltrata_a").$type<string[]>().notNull().default([]),
+    /** FUNNEL-7: fino a quando la vedono solo le imprese Su misura (null = nessuna esclusiva). */
+    prioritaFino: timestamp("priorita_fino", { withTimezone: true }),
+    /** FUNNEL-7: chi sta pagando per prenderla, e fino a quando la tiene. */
+    riservataDa: text("riservata_da"),
+    riservataFino: timestamp("riservata_fino", { withTimezone: true }),
+    /** FUNNEL-7: l'unica impresa che l'ha presa e ha i contatti. */
+    presaDa: text("presa_da"),
+    presaAt: timestamp("presa_at", { withTimezone: true }),
     /** Pagina da cui è partita la richiesta (solo il percorso). */
     paginaOrigine: text("pagina_origine"),
     /** Token del link "cancella la mia richiesta": mai l'id. */
@@ -41,6 +51,7 @@ export const richiesteClientiTable = pgTable(
     uniqueIndex("richieste_clienti_token_idx").on(t.tokenCancella),
     index("richieste_clienti_zona_idx").on(t.provincia, t.lavoro),
     index("richieste_clienti_scadenza_idx").on(t.eliminaDopo),
+    index("richieste_clienti_stato_idx").on(t.stato, t.provincia, t.lavoro),
   ],
 );
 
@@ -61,4 +72,23 @@ export const richiesteImpreseTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
   (t) => [index("richieste_imprese_attive_idx").on(t.attive)],
+);
+
+// FUNNEL-7 (riga 88): i pagamenti da 5 € per prendere una richiesta. Una riga
+// per sessione di Stripe (la chiave impedisce di contare due volte lo stesso
+// pagamento). Resta anche dopo la cancellazione della richiesta: è un incasso.
+export const RICHIESTE_ACQUISTI_ESITI = ["presa", "rimborsata"] as const;
+
+export const richiesteAcquistiTable = pgTable(
+  "richieste_acquisti",
+  {
+    stripeSessionId: text("stripe_session_id").primaryKey(),
+    richiestaId: uuid("richiesta_id").notNull(),
+    userId: text("user_id").notNull(),
+    importoCents: integer("importo_cents").notNull(),
+    esito: text("esito", { enum: RICHIESTE_ACQUISTI_ESITI }).notNull(),
+    rimborsoId: text("rimborso_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("richieste_acquisti_user_idx").on(t.userId)],
 );
