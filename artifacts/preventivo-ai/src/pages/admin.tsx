@@ -11,16 +11,15 @@ import {
   MessageSquare, Bot, Send, Mail, Smartphone
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip,
-  ResponsiveContainer, AreaChart, Area
-} from "recharts";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { AdminTestPrezzo } from "@/components/admin-test-prezzo";
 import { AdminCommercialisti } from "@/components/admin-commercialisti";
 import { AdminAppBeta } from "@/components/admin-app-beta";
 import { AdminAssistantCosts } from "@/components/admin-assistant-costs";
-// FUNNEL-6: caricato solo quando si apre la scheda (la pagina admin è già oltre il budget).
+// PERF-1: recharts arriva dopo il primo disegno; il segnaposto ha l'altezza del grafico.
+const AdminGrowthChart = lazy(() => import("@/components/admin-charts").then((m) => ({ default: m.AdminGrowthChart })));
+const AdminGscTrendChart = lazy(() => import("@/components/admin-charts").then((m) => ({ default: m.AdminGscTrendChart })));
+// FUNNEL-6: caricato solo quando si apre la scheda.
 const AdminFunnel = lazy(() => import("@/components/admin-funnel"));
 import { AdminCampaigns } from "@/components/admin-campaigns";
 import { PREZZI_PIANI, formatPrezzo } from "@workspace/config";
@@ -983,32 +982,9 @@ export default function AdminPage() {
                     <TrendingUp className="h-4 w-4 text-emerald-500" /> {t("admin.quotesUsersGrowth")}
                   </h2>
                   <div className="h-48 w-full text-xs">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart
-                        data={[
-                          { day: "Jun 1", preventivi: 12, utenti: 5 },
-                          { day: "Jun 5", preventivi: 18, utenti: 8 },
-                          { day: "Jun 10", preventivi: 15, utenti: 11 },
-                          { day: "Jun 15", preventivi: 29, utenti: 15 },
-                          { day: "Jun 20", preventivi: 38, utenti: 22 },
-                          { day: "Jun 25", preventivi: 45, utenti: 30 },
-                          { day: "Jun 30", preventivi: metrics.quotesThisMonth || 52, utenti: metrics.totalUsers || 35 },
-                        ]}
-                      >
-                        <defs>
-                          <linearGradient id="colorQuotes" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.2}/>
-                            <stop offset="95%" stopColor="#7C3AED" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                        <XAxis dataKey="day" stroke="#94A3B8" />
-                        <YAxis stroke="#94A3B8" />
-                        <ChartTooltip />
-                        <Area type="monotone" dataKey="preventivi" stroke="#7C3AED" strokeWidth={2} fillOpacity={1} fill="url(#colorQuotes)" name={t("admin.quotes")} />
-                        <Area type="monotone" dataKey="utenti" stroke="#0EA5E9" strokeWidth={2} fillOpacity={0} name={t("admin.registeredUsers")} />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <Suspense fallback={<div className="h-full rounded-xl bg-slate-50 animate-pulse" />}>
+                      <AdminGrowthChart quotesThisMonth={metrics.quotesThisMonth} totalUsers={metrics.totalUsers} />
+                    </Suspense>
                   </div>
                 </div>
 
@@ -1769,17 +1745,7 @@ export default function AdminPage() {
                   <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
                     <h3 className="text-sm font-bold text-slate-800">{t("admin.clicksImpressionsTrend")}</h3>
                     <div className="h-44 w-full text-xs">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={gscTrends}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                          <XAxis dataKey="day" stroke="#94A3B8" />
-                          <YAxis yAxisId="left" stroke="#7C3AED" />
-                          <YAxis yAxisId="right" orientation="right" stroke="#0EA5E9" />
-                          <ChartTooltip />
-                          <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="#7C3AED" strokeWidth={2} name={t("admin.clicks")} dot={false} />
-                          <Line yAxisId="right" type="monotone" dataKey="impressions" stroke="#0EA5E9" strokeWidth={2} name={t("admin.impressions")} dot={false} />
-                        </LineChart>
-                      </ResponsiveContainer>
+                      <Suspense fallback={<div className="h-full rounded-xl bg-slate-50 animate-pulse" />}><AdminGscTrendChart data={gscTrends} /></Suspense>
                     </div>
                   </div>
 
