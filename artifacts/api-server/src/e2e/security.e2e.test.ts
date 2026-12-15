@@ -545,7 +545,30 @@ describe("cross-tenant access (IDOR sweep over the route matrix)", () => {
       expect(blocked.status).toBe(403);
       expect(blocked.body.error).toBe("admin_two_factor_required");
       await db.update(authUsersTable).set({ twoFactorEnabled: true }).where(eq(authUsersTable.id, B.userId));
-      expect((await B.api("/api/admin/metrics")).status).toBe(200);
+      // Data scritta da qui, in UTC come in produzione: il valore predefinito segue il fuso del database locale.
+      await db.update(authUsersTable).set({ createdAt: new Date() }).where(eq(authUsersTable.id, B.userId));
+      const metrics = await B.api("/api/admin/metrics");
+      expect(metrics.status).toBe(200);
+      // Il grafico della crescita: 30 giorni veri, anche vuoti, contati sulla data italiana.
+      type Giorno = { giorno: string; preventivi: number; utenti: number };
+      const prima = metrics.body.crescita as Giorno[];
+      const oggi = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+      expect(prima).toHaveLength(30);
+      expect(prima.at(-1)!.giorno).toBe(oggi);
+      expect(prima.at(-1)!.utenti).toBeGreaterThanOrEqual(1);
+      expect(prima.at(-1)!.preventivi).toBeGreaterThanOrEqual(1);
+      const [utente] = await db.select({ createdAt: authUsersTable.createdAt }).from(authUsersTable).where(eq(authUsersTable.id, B.userId));
+      const sera = new Date(Date.now() - 10 * 86_400_000);
+      sera.setUTCHours(23, 30, 0, 0); // in Italia è già il giorno dopo
+      await db.update(authUsersTable).set({ createdAt: sera }).where(eq(authUsersTable.id, B.userId));
+      try {
+        const dopo = (await B.api("/api/admin/metrics")).body.crescita as Giorno[];
+        const giorno = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(sera);
+        const di = (righe: Giorno[]) => righe.find((r) => r.giorno === giorno)!.utenti;
+        expect(di(dopo)).toBe(di(prima) + 1);
+      } finally {
+        await db.update(authUsersTable).set({ createdAt: utente!.createdAt }).where(eq(authUsersTable.id, B.userId));
+      }
     } finally {
       await db.update(authUsersTable).set({ twoFactorEnabled: false }).where(eq(authUsersTable.id, B.userId));
       if (saved.admin === undefined) delete process.env.ADMIN_EMAIL; else process.env.ADMIN_EMAIL = saved.admin;

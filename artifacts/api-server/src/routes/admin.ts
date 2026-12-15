@@ -85,6 +85,27 @@ router.get("/settings/registration", async (_req, res) => {
 
 router.use("/admin", requireAdmin);
 
+/**
+ * Preventivi e iscritti nuovi, giorno per giorno, negli ultimi 30 giorni (data italiana).
+ * quotes.created_at ha il fuso, auth_user.created_at no ed è in UTC.
+ */
+async function crescitaGiornaliera(): Promise<{ giorno: string; preventivi: number; utenti: number }[]> {
+  const { rows } = await db.execute<{ giorno: string; preventivi: number; utenti: number }>(sql`
+    WITH giorni AS (
+      SELECT generate_series((now() AT TIME ZONE 'Europe/Rome')::date - 29, (now() AT TIME ZONE 'Europe/Rome')::date, interval '1 day')::date AS giorno
+    ), q AS (
+      SELECT (${quotesTable.createdAt} AT TIME ZONE 'Europe/Rome')::date AS giorno, count(*)::int AS n
+      FROM ${quotesTable} WHERE ${quotesTable.createdAt} >= now() - interval '31 days' GROUP BY 1
+    ), u AS (
+      SELECT (${authUsersTable.createdAt} AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Rome')::date AS giorno, count(*)::int AS n
+      FROM ${authUsersTable} WHERE ${authUsersTable.createdAt} >= (now() AT TIME ZONE 'UTC') - interval '31 days' GROUP BY 1
+    )
+    SELECT to_char(giorni.giorno, 'YYYY-MM-DD') AS giorno, COALESCE(q.n, 0) AS preventivi, COALESCE(u.n, 0) AS utenti
+    FROM giorni LEFT JOIN q USING (giorno) LEFT JOIN u USING (giorno) ORDER BY giorni.giorno
+  `);
+  return rows;
+}
+
 router.get("/admin/metrics", async (_req, res) => {
   try {
     const now = new Date();
@@ -98,6 +119,7 @@ router.get("/admin/metrics", async (_req, res) => {
       quotesThisMonthRow,
       quotesPrevMonthRow,
       usersThisMonthRow,
+      crescita,
     ] = await Promise.all([
       // Every registered account, not only the ones that finished onboarding (business_profiles).
       db.select({ count: count() }).from(authUsersTable),
@@ -114,6 +136,7 @@ router.get("/admin/metrics", async (_req, res) => {
         sql`created_at >= ${prevMonthStart.toISOString()} AND created_at < ${monthStart.toISOString()}`
       ),
       db.select({ cnt: count() }).from(authUsersTable).where(gte(authUsersTable.createdAt, monthStart)),
+      crescitaGiornaliera(),
     ]);
 
     const totalUsers = totalUsersRow[0]?.count ?? 0;
@@ -149,6 +172,7 @@ router.get("/admin/metrics", async (_req, res) => {
       quotesThisMonth,
       quotesPrevMonth,
       totalQuoteRevenue,
+      crescita,
     });
   } catch (err) {
     logger.error({ err }, "Admin metrics error");

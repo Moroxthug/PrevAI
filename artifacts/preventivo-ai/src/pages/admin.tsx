@@ -15,6 +15,7 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { AdminTestPrezzo } from "@/components/admin-test-prezzo";
 import { AdminCommercialisti } from "@/components/admin-commercialisti";
 import { AdminAppBeta } from "@/components/admin-app-beta";
+import type { GiornoCrescita } from "@/components/admin-charts";
 import { AdminAssistantCosts } from "@/components/admin-assistant-costs";
 // PERF-1: recharts arriva dopo il primo disegno; il segnaposto ha l'altezza del grafico.
 const AdminGrowthChart = lazy(() => import("@/components/admin-charts").then((m) => ({ default: m.AdminGrowthChart })));
@@ -37,6 +38,7 @@ type Metrics = {
   quotesThisMonth: number;
   quotesPrevMonth: number;
   totalQuoteRevenue: number;
+  crescita: GiornoCrescita[];
 };
 
 type AdminUser = {
@@ -976,14 +978,14 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Simulated Chart representation */}
+                {/* Nuovi preventivi e iscritti degli ultimi 30 giorni */}
                 <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm lg:col-span-2 space-y-4">
                   <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-emerald-500" /> {t("admin.quotesUsersGrowth")}
                   </h2>
                   <div className="h-48 w-full text-xs">
                     <Suspense fallback={<div className="h-full rounded-xl bg-slate-50 animate-pulse" />}>
-                      <AdminGrowthChart quotesThisMonth={metrics.quotesThisMonth} totalUsers={metrics.totalUsers} />
+                      <AdminGrowthChart data={metrics.crescita} />
                     </Suspense>
                   </div>
                 </div>

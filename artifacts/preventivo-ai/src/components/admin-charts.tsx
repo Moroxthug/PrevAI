@@ -1,25 +1,21 @@
 // Grafici dell'admin, in un file a parte per tenere recharts (~105 kB gzip)
 // fuori dal primo disegno: pages/admin.tsx li carica con lazy().
 import {
-  Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { useLanguage } from "@/i18n/LanguageContext";
 
-export function AdminGrowthChart({ quotesThisMonth, totalUsers }: { quotesThisMonth: number; totalUsers: number }) {
+export type GiornoCrescita = { giorno: string; preventivi: number; utenti: number };
+
+/** "2026-12-15" → "15/12" */
+const giornoMese = (g: string) => `${g.slice(8, 10)}/${g.slice(5, 7)}`;
+
+/** Nuovi preventivi e nuovi iscritti di ogni giorno: numeri veri da /api/admin/metrics. */
+export function AdminGrowthChart({ data }: { data: GiornoCrescita[] }) {
   const { t } = useLanguage();
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart
-        data={[
-          { day: "Jun 1", preventivi: 12, utenti: 5 },
-          { day: "Jun 5", preventivi: 18, utenti: 8 },
-          { day: "Jun 10", preventivi: 15, utenti: 11 },
-          { day: "Jun 15", preventivi: 29, utenti: 15 },
-          { day: "Jun 20", preventivi: 38, utenti: 22 },
-          { day: "Jun 25", preventivi: 45, utenti: 30 },
-          { day: "Jun 30", preventivi: quotesThisMonth || 52, utenti: totalUsers || 35 },
-        ]}
-      >
+      <AreaChart data={data}>
         <defs>
           <linearGradient id="colorQuotes" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.2}/>
@@ -27,11 +23,12 @@ export function AdminGrowthChart({ quotesThisMonth, totalUsers }: { quotesThisMo
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-        <XAxis dataKey="day" stroke="#94A3B8" />
-        <YAxis stroke="#94A3B8" />
-        <Tooltip />
-        <Area type="monotone" dataKey="preventivi" stroke="#7C3AED" strokeWidth={2} fillOpacity={1} fill="url(#colorQuotes)" name={t("admin.quotes")} />
-        <Area type="monotone" dataKey="utenti" stroke="#0EA5E9" strokeWidth={2} fillOpacity={0} name={t("admin.registeredUsers")} />
+        <XAxis dataKey="giorno" stroke="#94A3B8" tickFormatter={giornoMese} minTickGap={24} />
+        <YAxis stroke="#94A3B8" allowDecimals={false} width={32} />
+        <Tooltip labelFormatter={(g) => giornoMese(String(g))} />
+        <Legend iconType="plainline" />
+        <Area type="linear" dataKey="preventivi" stroke="#7C3AED" strokeWidth={2} fillOpacity={1} fill="url(#colorQuotes)" name={t("admin.newQuotes")} />
+        <Area type="linear" dataKey="utenti" stroke="#0EA5E9" strokeWidth={2} fillOpacity={0} name={t("admin.newUsers")} />
       </AreaChart>
     </ResponsiveContainer>
   );
