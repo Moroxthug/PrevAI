@@ -140,8 +140,10 @@ if (!existsSync(distDir)) {
 console.log(`\nScanning HTML files in ${distDir}…`);
 
 // dist/index.html is the SPA shell (SEO head only, empty #root by design — see prerender-seo.ts)
+// PREZZARIO-3: le tabelle da incorporare non sono pagine SEO (noindex): le controlla src/data/prezzari/prezzari.test.ts
+const INCORPORA = join(distDir, "incorpora") + sep;
 const SPA_SHELLS = new Set([join(distDir, "index.html")]);
-const allFiles = collectHtmlFiles(distDir).filter((f) => !SPA_SHELLS.has(f));
+const allFiles = collectHtmlFiles(distDir).filter((f) => !SPA_SHELLS.has(f) && !f.startsWith(INCORPORA));
 if (allFiles.length === 0) {
   console.error("✗ No index.html files found in dist/public");
   process.exit(1);

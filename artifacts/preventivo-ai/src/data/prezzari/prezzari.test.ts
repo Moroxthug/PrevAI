@@ -6,6 +6,9 @@ import { LAVORAZIONI } from "./corrispondenze.ts";
 import { FONTI_PREZZARI } from "./fonti.ts";
 import type { ValoriImportati } from "./tipi.ts";
 import { problemiPrezzari } from "./verifica.ts";
+import { PAGINE_PREZZI } from "./pagine.ts";
+import { htmlIncorpora } from "../../../scripts/prezzi-incorpora.ts";
+import { codiceIncorpora, lavorazioniDi } from "../../lib/prezzi-ufficiali.ts";
 
 const valori: ValoriImportati = JSON.parse(readFileSync(new URL("./valori.json", import.meta.url), "utf8"));
 const controlla = (cambia: (dati: { fonti: typeof FONTI_PREZZARI; lavorazioni: typeof LAVORAZIONI; valori: ValoriImportati }) => void) => {
@@ -45,5 +48,17 @@ test("la forbice toscana viene da tutte e 10 le province", () => {
     assert.equal(prezzi.length, 10, v.codice);
     assert.equal(v.min, Math.min(...prezzi), v.codice);
     assert.equal(v.max, Math.max(...prezzi), v.codice);
+  }
+});
+
+test("ogni tabella da incorporare ha tutti i lavori, la fonte e il link, senza script né indicizzazione", () => {
+  for (const p of PAGINE_PREZZI) {
+    const html = htmlIncorpora(p), codice = codiceIncorpora(p);
+    assert.equal(html.match(/<th scope="row">/g)?.length, lavorazioniDi(p).length, p.slug);
+    assert.doesNotMatch(html, /<script|undefined|NaN|Infinity/, p.slug);
+    assert.match(html, /name="robots" content="noindex,follow"/);
+    for (const f of Object.values(FONTI_PREZZARI)) assert.ok(html.includes(f.url), p.slug);
+    assert.ok(html.includes(`href="https://prevai.it/prezzi/${p.slug}/"`), p.slug);
+    assert.ok(codice.includes(`src="https://prevai.it/incorpora/prezzi/${p.slug}/"`) && codice.includes(`<a href="https://prevai.it/prezzi/${p.slug}/">`), p.slug);
   }
 });

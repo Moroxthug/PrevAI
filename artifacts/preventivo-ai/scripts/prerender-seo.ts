@@ -32,6 +32,7 @@ import { HELP_VIDEOS, toVtt } from "../src/data/help-videos.js";
 import { PAGINE_PREZZI, REGIONI_PREZZI } from "../src/data/prezzari/pagine.js";
 import { testaIndice, testaLavori, testaRegione } from "../src/lib/prezzi-ufficiali.js";
 import { scriviCsvPrezzi } from "./prezzi-csv.js";
+import { scriviIncorpora } from "./prezzi-incorpora.js";
 import { STRUMENTI, STRUMENTI_INDEX_SEO } from "../src/data/strumenti.js";
 import { risorsePerArticolo } from "../src/data/risorse-articolo.js";
 import { pubblicoArticolo, invitoClienti } from "../src/data/funnel.js";
@@ -1272,7 +1273,7 @@ for (const testa of [testaIndice(), ...PAGINE_PREZZI.map(testaLavori), ...REGION
   const slug = testa.path.slice(1, -1);
   await buildStaticPageHtml({ slug, title: testa.title, description: testa.description, path: testa.path, jsonLd: testa.jsonLd, bodyHtml: stripHoistedHead(await renderPage(`/${slug}`, "it")) });
 }
-console.log(`  ✓ ${PAGINE_PREZZI.length + REGIONI_PREZZI.length + 1} price pages prerendered (/prezzi/), ${scriviCsvPrezzi(join(distDir, "prezzi/dati"))} CSV`);
+console.log(`  ✓ ${PAGINE_PREZZI.length + REGIONI_PREZZI.length + 1} price pages prerendered (/prezzi/), ${scriviCsvPrezzi(join(distDir, "prezzi/dati"))} CSV, ${scriviIncorpora(distDir)} tabelle da incorporare`);
 
 // SEO-1 (riga 47): pagina servita da Vercel con stato 404 per ogni indirizzo
 // che non è un file e non è una rotta dell'app (vercel.json → rewrites). Prima

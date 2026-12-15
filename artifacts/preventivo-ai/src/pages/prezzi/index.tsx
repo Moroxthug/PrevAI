@@ -45,6 +45,7 @@ export default function PrezziIndexPage() {
           </section>
           <Fonti regioni={REGIONI_PREZZI} />
           <Cita path={testa.path} regioni={REGIONI_PREZZI} csv={CSV_COMPLETO} />
+          <p className="prz-testo">Hai un sito? In fondo alla pagina di ogni lavoro trovi il codice per mettere la tabella dei prezzi nel tuo articolo.</p>
         </div>
       </main>
       <InvitoPreventivo />

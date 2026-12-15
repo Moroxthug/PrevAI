@@ -1,12 +1,12 @@
 // PREZZARIO-2: i prezzi ufficiali di un gruppo di lavori, regione per regione.
 import { Link, useParams } from "wouter";
 import { ArrowRight, Calculator } from "lucide-react";
-import { Cita, CosaSono, Fonti, InvitoPreventivo, Testata } from "@/components/prezzi/parti";
+import { Cita, CosaSono, Fonti, Incorpora, InvitoPreventivo, Testata } from "@/components/prezzi/parti";
 import { FONTI_PREZZARI } from "@/data/prezzari/fonti";
 import { PAGINE_PREZZI, REGIONI_PREZZI, trovaPagina } from "@/data/prezzari/pagine";
 import { sectorLabel } from "@/data/seo-slugs";
 import type { Lavorazione } from "@/data/prezzari/tipi";
-import { ASSENZA, csvDi, differenza, lavorazioniDi, pathPagina, prezzo, testaLavori, unita, vociDi } from "@/lib/prezzi-ufficiali";
+import { ASSENZA, csvDi, differenza, lavorazioniDi, pathPagina, prezzo, senzaUtile, testaLavori, unita, vociDi } from "@/lib/prezzi-ufficiali";
 
 function Tabella({ l }: { l: Lavorazione }) {
   const d = differenza(l);
@@ -54,7 +54,6 @@ export default function PrezziLavoriPage() {
   const testa = testaLavori(p);
   const lavori = lavorazioniDi(p);
   const vicine = PAGINE_PREZZI.filter((x) => x.gruppo === p.gruppo && x.slug !== p.slug);
-  const ponteggio = lavori.some((l) => REGIONI_PREZZI.some((r) => vociDi(l, r).some((v) => !v.utileCompreso)));
 
   return (
     <div className="flex flex-col min-h-screen bg-white">
@@ -63,7 +62,7 @@ export default function PrezziLavoriPage() {
       </Testata>
       <main className="flex-1">
         <div className="wrap prz-corpo">
-          {ponteggio ? (
+          {senzaUtile(p) ? (
             <div className="notice prz-cosa">
               <p><b>Sono prezzi per lavori pubblici, IVA esclusa.</b> Comprendono le spese generali ma non l'utile d'impresa. Per un cliente privato sono un riferimento: il prezzo vero dipende da cantiere, altezza e durata.</p>
             </div>
@@ -73,6 +72,7 @@ export default function PrezziLavoriPage() {
           {lavori.map((l) => <Tabella key={l.id} l={l} />)}
           <Fonti regioni={REGIONI_PREZZI} />
           <Cita path={testa.path} regioni={REGIONI_PREZZI} csv={csvDi(p.slug)} />
+          <Incorpora p={p} />
           <section>
             <h2 className="prz-h2">Continua da qui</h2>
             <div className="blog-links">

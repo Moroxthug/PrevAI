@@ -4,7 +4,7 @@
 // Il rischio è il contrario: una rotta nuova in App.tsx dimenticata qui
 // risponderebbe 404 in produzione. Questo test legge ogni <Route path="…">
 // di App.tsx e controlla che un redirect o un rewrite di vercel.json la copra
-// (le pagine prerenderizzate — PATHS.*, /preventivi, /blog, /help — le serve
+// (le pagine prerenderizzate — PATHS.*, /preventivi, /blog, /help, /strumenti, /prezzi — le serve
 // il filesystem prima dei rewrite). Le sorgenti di vercel.json qui sono regex
 // semplici (nessun :param), quindi valgono anche come RegExp JavaScript.
 
@@ -23,7 +23,7 @@ const asRegex = (source: string) => new RegExp(`^${source}$`);
 const slashRedirect = cfg.redirects.find((r) => r.destination === "/$1/")!;
 const redirects = cfg.redirects.filter((r) => r !== slashRedirect).map((r) => asRegex(r.source));
 const spaRewrites = cfg.rewrites.filter((r) => r.destination === "/app.html").map((r) => asRegex(r.source));
-const PRERENDERED = /^\/(?:preventivi|blog|help)\//;
+const PRERENDERED = /^\/(?:preventivi|blog|help|strumenti|prezzi)\//;
 
 /** L'indirizzo come arriva ai rewrite: parametri riempiti e barra finale aggiunta dal redirect. */
 function concrete(routePath: string, param: string): string {

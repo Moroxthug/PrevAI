@@ -25,7 +25,7 @@ type HeaderRule = { source: string; headers: Header[] };
 
 function pageRule(): HeaderRule {
   const cfg = JSON.parse(readFileSync(VERCEL_JSON, "utf8")) as { headers?: HeaderRule[] };
-  const rule = cfg.headers?.find((h) => h.source === "/((?!api/).*)");
+  const rule = cfg.headers?.find((h) => h.source === "/((?!api/|incorpora/).*)");
   if (!rule) throw new Error("vercel.json has no header rule for the non-API pages");
   return rule;
 }
@@ -76,6 +76,21 @@ describe("security headers (vercel.json)", () => {
       for (const h of inlineScriptHashes(readFileSync(file, "utf8"))) if (!allowed.has(h)) offenders.push(file);
     }
     expect(offenders).toEqual([]);
+  });
+
+  // PREZZARIO-3: solo le tabelle statiche di /incorpora/ si possono mettere in un iframe altrui.
+  test("only /incorpora/ can be framed by other sites, and it runs no scripts", () => {
+    const { headers } = JSON.parse(readFileSync(VERCEL_JSON, "utf8")) as { headers: HeaderRule[] };
+    const framable = headers.filter((h) => directive(header(h, "Content-Security-Policy") ?? "", "frame-ancestors").includes("*"));
+    expect(framable.map((h) => h.source)).toEqual(["/incorpora/(.*)"]);
+    const embed = header(framable[0]!, "Content-Security-Policy")!;
+    expect(directive(embed, "default-src")).toEqual(["'none'"]);
+    expect(directive(embed, "script-src")).toEqual([]);
+    expect(header(framable[0]!, "X-Frame-Options")).toBeUndefined();
+    expect(directive(csp, "frame-ancestors")).toEqual(["'self'"]);
+    const pages = new RegExp(`^${rule.source}$`);
+    expect(pages.test("/incorpora/prezzi/massetto/")).toBe(false);
+    for (const p of ["/", "/dashboard/", "/sign-in/", "/prezzi/massetto/", "/app.html"]) expect(pages.test(p)).toBe(true);
   });
 
   test("the rest of the header set is present", () => {

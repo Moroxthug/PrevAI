@@ -71,7 +71,25 @@ export const CSV_COMPLETO = "/prezzi/dati/prezzi-ufficiali-dei-lavori.csv";
 export const csvDi = (slug: string) => `/prezzi/dati/${slug}.csv`;
 
 export const pathPagina = (p: PaginaPrezzi) => `/prezzi/${p.slug}/`;
+export const pathIncorpora = (p: PaginaPrezzi) => `/incorpora/prezzi/${p.slug}/`;
 export const pathRegione = (r: RegioneImportata) => `/prezzi/regione/${r}/`;
+
+export const titoloIncorpora = (p: PaginaPrezzi) => `${p.nome}: prezzi ufficiali`;
+
+/** Vero quando il prezzario dà il prezzo senza utile d'impresa (i ponteggi). */
+export const senzaUtile = (p: PaginaPrezzi) => lavorazioniDi(p).some((l) => REGIONI_PREZZI.some((r) => vociDi(l, r).some((v) => !v.utileCompreso)));
+
+/** Altezza dell'iframe: la tabella intera in una colonna larga circa 640 px. */
+export const altezzaIncorpora = (p: PaginaPrezzi) => 240 + lavorazioniDi(p).reduce((h, l) => h + (l.nota ? 78 : 60), 0);
+
+/**
+ * Il codice da incollare. Il link sta fuori dall'iframe, perché quelli dentro
+ * non contano, e porta il nome dell'archivio: Google considera spam i link dei
+ * widget scritti con le parole chiave.
+ */
+export const codiceIncorpora = (p: PaginaPrezzi) =>
+  `<iframe src="${BASE_URL}${pathIncorpora(p)}" title="${titoloIncorpora(p)}" width="100%" height="${altezzaIncorpora(p)}" style="border:1px solid #dfe1e6;border-radius:12px" loading="lazy"></iframe>
+<p>Fonte: <a href="${BASE_URL}${pathPagina(p)}">${NOME_ARCHIVIO} — PrevAI</a></p>`;
 
 type Schema = { "@context": string; "@type": string; [k: string]: unknown };
 

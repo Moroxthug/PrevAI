@@ -1,11 +1,12 @@
 // PREZZARIO-2: i pezzi comuni alle pagine /prezzi/.
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, Copy, Download } from "lucide-react";
+import { ArrowRight, Check, Copy, Download, Eye } from "lucide-react";
 import { SeoHead } from "@/components/seo-head";
 import { FONTI_PREZZARI, LICENZA_DATI_PREVAI } from "@/data/prezzari/fonti";
 import type { RegioneImportata } from "@/data/prezzari/tipi";
-import { citazione, type TestaPagina } from "@/lib/prezzi-ufficiali";
+import type { PaginaPrezzi } from "@/data/prezzari/pagine";
+import { citazione, codiceIncorpora, pathIncorpora, type TestaPagina } from "@/lib/prezzi-ufficiali";
 
 export function Testata({ testa, qui, sopra, children }: { testa: TestaPagina; qui: string; sopra?: string; children: ReactNode }) {
   return (
@@ -67,9 +68,8 @@ export function Fonti({ regioni }: { regioni: readonly RegioneImportata[] }) {
   );
 }
 
-export function Cita({ path, regioni, csv }: { path: string; regioni: readonly RegioneImportata[]; csv: string }) {
+function Copia({ testo, etichetta, fatto }: { testo: string; etichetta: string; fatto: string }) {
   const [copiato, setCopiato] = useState(false);
-  const testo = citazione(path, regioni);
   const copia = () =>
     navigator.clipboard.writeText(testo).then(
       () => {
@@ -79,6 +79,16 @@ export function Cita({ path, regioni, csv }: { path: string; regioni: readonly R
       () => undefined,
     );
   return (
+    <button type="button" className="btn btn-sm btn-outline-navy" onClick={copia}>
+      {copiato ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+      <span aria-live="polite">{copiato ? fatto : etichetta}</span>
+    </button>
+  );
+}
+
+export function Cita({ path, regioni, csv }: { path: string; regioni: readonly RegioneImportata[]; csv: string }) {
+  const testo = citazione(path, regioni);
+  return (
     <section aria-labelledby="cita">
       <h2 id="cita" className="prz-h2">Usa questi dati</h2>
       <p className="prz-testo">
@@ -86,13 +96,30 @@ export function Cita({ path, regioni, csv }: { path: string; regioni: readonly R
       </p>
       <blockquote className="prz-cita">{testo}</blockquote>
       <div className="prz-azioni">
-        <button type="button" className="btn btn-sm btn-outline-navy" onClick={copia}>
-          {copiato ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-          <span aria-live="polite">{copiato ? "Copiata" : "Copia la citazione"}</span>
-        </button>
+        <Copia testo={testo} etichetta="Copia la citazione" fatto="Copiata" />
         <a className="btn btn-sm btn-outline-navy" href={csv} download>
           <Download className="h-4 w-4" aria-hidden="true" />
           Scarica il CSV
+        </a>
+      </div>
+    </section>
+  );
+}
+
+export function Incorpora({ p }: { p: PaginaPrezzi }) {
+  const codice = codiceIncorpora(p);
+  return (
+    <section aria-labelledby="incorpora">
+      <h2 id="incorpora" className="prz-h2">Metti la tabella nel tuo sito</h2>
+      <p className="prz-testo">
+        Incolla questo codice nella tua pagina: la tabella è gratis, senza cookie né script, e si aggiorna da sola quando escono i nuovi prezzari. Lascia il link alla fonte sotto la tabella.
+      </p>
+      <pre className="prz-cita prz-codice" tabIndex={0} aria-label="Codice da incollare"><code>{codice}</code></pre>
+      <div className="prz-azioni">
+        <Copia testo={codice} etichetta="Copia il codice" fatto="Copiato" />
+        <a className="btn btn-sm btn-outline-navy" href={pathIncorpora(p)} target="_blank" rel="noopener">
+          <Eye className="h-4 w-4" aria-hidden="true" />
+          Guarda la tabella
         </a>
       </div>
     </section>

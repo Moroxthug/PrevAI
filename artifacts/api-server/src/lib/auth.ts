@@ -8,7 +8,6 @@ import { Resend } from "resend";
 import { logger } from "./logger";
 import { sendWelcomeEmail, escapeHtml } from "./email";
 import { notifyHub } from "./hub";
-import { getBaseUrl } from "./baseUrl";
 import { recordSecurityAuditEvent } from "./auditLog";
 import { layout, p, button, code } from "./emailLayout";
 import { MARKET } from "@workspace/config";
