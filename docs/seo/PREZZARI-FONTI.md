@@ -122,9 +122,11 @@ Cosa abbiamo trovato per ogni regione. Sono tutte **fonti secondarie (S)**: il v
 
 ## 4-bis. Cosa è stato importato (PREZZARIO-1, 2026-12-14)
 
-- **Importate:** Toscana 2026 e Puglia 2026. La verifica sulle licenze ha cambiato le regioni di partenza del §4: il Veneto esce (vieta l'uso commerciale).
+- **Importate:** Toscana 2027 (dal 2026-12-15, al posto della 2026, che resta per il confronto) e Puglia 2026. La verifica sulle licenze ha cambiato le regioni di partenza del §4: il Veneto esce (vieta l'uso commerciale).
 - **In attesa:** Umbria e Sicilia hanno una licenza aperta, ma i loro server non rispondono dalla rete usata per l'import. Basta scaricare i file da un'altra rete.
-- **Toscana 2027:** pubblicata il 14/12/2026 (dataset `prezzario-lavori-2027`, CC BY). Va importata prima di mettere online le pagine.
+- **Toscana 2027:** DGR n. 1500 del 30/11/2026, CC BY, spese generali 16% e utile 10% confermati nella nota metodologica. I testi sono quelli del 2026 con punteggiatura e refusi corretti, confrontati parola per parola. Cambia il capitolo elettrico: i codici `07.I05` non ci sono più (ora `07.G01` e `07.H02`). Nei ponteggi costo e utile sono vuoti: il costo si ricava da prezzo meno spese generali.
+- **A ogni nuova edizione** vanno ricontrollate anche le voci segnate come assenti: nel 2027 la Toscana ha aggiunto i tramezzi in calcestruzzo cellulare.
+- **File per l'import:** `<cartella>/toscana-2027/`, `<cartella>/toscana-2026/` e `<cartella>/puglia/puglia26.xlsx`.
 - **Valore mostrato per la Toscana:** la forbice tra le 10 province. Nel repo ci sono anche i singoli valori provinciali.
 - **Per aggiungere una regione:** fonte in `fonti.ts`, codici in `corrispondenze.ts` letti voce per voce, lettore del file in `scripts/importa-prezzari.ts`.
 

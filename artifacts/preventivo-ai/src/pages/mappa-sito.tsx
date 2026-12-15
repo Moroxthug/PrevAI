@@ -138,6 +138,11 @@ export default function MappaSitoPage() {
                     </Link>
                   </li>
                 ))}
+                <li style={{ paddingTop: 10, marginTop: 6, borderTop: "1px solid var(--soft)" }}>
+                  <Link href="/prezzi/" className="cta-link" style={{ fontSize: "inherit" }}>
+                    {t("footer.officialPrices")}
+                  </Link>
+                </li>
                 <li style={{ paddingTop: 10, marginTop: 6, borderTop: "1px solid var(--soft)", fontWeight: 700, color: "var(--navy)" }}>{t("sitemap.latestArticles")}</li>
                 {BLOG_INDEX.slice(0, 5).map((art) => (
                   <li key={art.slug} style={{ paddingLeft: 8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

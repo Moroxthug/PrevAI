@@ -3381,3 +3381,43 @@ a.w-now-row:hover { background: var(--soft); }
   .rc-toast { animation: none; }
   .rc-mock .doc-mock, .rc-rules .dd-feat { transition: none; transform: none; }
 }
+
+/* PREZZARIO-2 — /prezzi/: card, tbl, notice e blog-links sono del sistema; qui solo misure e a capo. */
+.prz-crumbs, .prz-head, .prz-corpo { width: 100%; max-width: 980px; }
+.prz-head { padding-block: clamp(12px, 2vw, 24px) clamp(20px, 3vw, 32px); }
+.prz-head h1 { font-size: clamp(1.8rem, 3.2vw, 2.5rem); font-weight: 800; letter-spacing: -.02em; color: var(--navy); line-height: 1.15; margin-bottom: 14px; text-wrap: balance; }
+.prz-head .lead { max-width: 760px; }
+.prz-corpo { display: flex; flex-direction: column; gap: clamp(28px, 3.5vw, 40px); padding-bottom: clamp(48px, 6vw, 80px); }
+.prz-cosa { font-weight: 500; line-height: 1.55; background: var(--soft); border-color: var(--soft); }
+.prz-h2 { font-size: 1.2rem; font-weight: 800; color: var(--navy); margin-bottom: 14px; }
+.prz-lavoro { scroll-margin-top: 96px; }
+.prz-tbl th, .prz-tbl td { white-space: normal; vertical-align: top; }
+.prz-tbl tbody th { font-size: 14.5px; letter-spacing: 0; text-transform: none; color: var(--navy); border-bottom: 0; border-top: 1px solid var(--soft); padding-block: 14px; width: 120px; }
+.prz-tbl tbody tr:first-child th { border-top: 0; }
+.prz-tbl td { font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.prz-tbl td a { color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line); }
+.prz-tbl .prz-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prz-tbl .t-amt { font-weight: 800; }
+.prz-assente { color: var(--muted-mk); }
+.prz-nota, .prz-testo { font-size: 14px; color: var(--muted-mk); line-height: 1.6; max-width: 760px; }
+.prz-nota { margin-top: 10px; }
+.prz-testo a, .prz-fonti a { color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.prz-fonti { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--muted-mk); line-height: 1.6; }
+.prz-cita { margin: 14px 0; padding: 14px 18px; background: var(--soft); border-radius: 12px; font-size: 13.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.prz-azioni { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 600px) {
+  .prz-tbl th, .prz-tbl td { padding-inline: 12px; }
+  .prz-tbl tbody th { width: 78px; }
+  .prz-tbl td, .prz-tbl tbody th { font-size: 13.5px; }
+  .prz-tbl .prz-anno { display: none; }
+  .prz-tbl thead .prz-num { white-space: normal; }
+  /* Sul telefono: regione e prezzo sulla prima riga, il testo ufficiale sotto a tutta larghezza. */
+  .prz-voci thead th:nth-child(2) { display: none; }
+  .prz-voci, .prz-voci thead, .prz-voci tbody { display: block; }
+  .prz-voci tr { display: grid; grid-template-columns: 1fr auto; border-top: 1px solid var(--soft); }
+  .prz-voci thead tr, .prz-voci tbody tr:first-child { border-top: 0; }
+  .prz-voci tbody th, .prz-voci tbody td { border: 0; width: auto; }
+  .prz-voci tbody th { padding-bottom: 4px; }
+  .prz-voci tbody th .t-sub { display: inline; margin-left: 4px; }
+  .prz-voci tbody td:not(.prz-num) { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
+}

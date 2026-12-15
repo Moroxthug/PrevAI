@@ -78,6 +78,8 @@ export interface ValoreUfficiale {
   max: number;
   /** Falso per le voci di sicurezza (ponteggi): solo spese generali, senza utile. */
   utileCompreso: boolean;
+  /** Stessa voce, stesso testo, nell'edizione dell'anno prima. Manca se la voce è nuova o riscritta. */
+  precedente?: { edizione: number; min: number; max: number };
   /** Solo dove il prezzario ha sezioni provinciali. */
   province?: Record<string, number>;
 }

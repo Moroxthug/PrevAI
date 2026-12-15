@@ -29,6 +29,9 @@ import {
 import { translations } from "../src/i18n/translations.js";
 import { HELP_ARTICLES } from "../src/data/help-articles.js";
 import { HELP_VIDEOS, toVtt } from "../src/data/help-videos.js";
+import { PAGINE_PREZZI, REGIONI_PREZZI } from "../src/data/prezzari/pagine.js";
+import { testaIndice, testaLavori, testaRegione } from "../src/lib/prezzi-ufficiali.js";
+import { scriviCsvPrezzi } from "./prezzi-csv.js";
 import { STRUMENTI, STRUMENTI_INDEX_SEO } from "../src/data/strumenti.js";
 import { risorsePerArticolo } from "../src/data/risorse-articolo.js";
 import { pubblicoArticolo, invitoClienti } from "../src/data/funnel.js";
@@ -1263,6 +1266,13 @@ for (const s of STRUMENTI) {
   });
 }
 console.log(`  ✓ ${STRUMENTI.length + 1} tool pages prerendered (/strumenti/)`);
+
+// PREZZARIO-2: prezzi ufficiali dei lavori. Testata e JSON-LD sono gli stessi oggetti usati dalle pagine.
+for (const testa of [testaIndice(), ...PAGINE_PREZZI.map(testaLavori), ...REGIONI_PREZZI.map(testaRegione)]) {
+  const slug = testa.path.slice(1, -1);
+  await buildStaticPageHtml({ slug, title: testa.title, description: testa.description, path: testa.path, jsonLd: testa.jsonLd, bodyHtml: stripHoistedHead(await renderPage(`/${slug}`, "it")) });
+}
+console.log(`  ✓ ${PAGINE_PREZZI.length + REGIONI_PREZZI.length + 1} price pages prerendered (/prezzi/), ${scriviCsvPrezzi(join(distDir, "prezzi/dati"))} CSV`);
 
 // SEO-1 (riga 47): pagina servita da Vercel con stato 404 per ogni indirizzo
 // che non è un file e non è una rotta dell'app (vercel.json → rewrites). Prima

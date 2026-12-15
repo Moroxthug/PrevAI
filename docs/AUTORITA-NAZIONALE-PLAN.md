@@ -210,7 +210,7 @@ Revisione mensile in MISURA-1; se dopo 3 mesi un pilastro non muove i suoi numer
 | ID | Decisione | Proposta | Serve per |
 |---|---|---|---|
 | D21 | Licenza dei nostri dati e moduli | ✅ **approvata il 2026-12-14**: CC BY 4.0, chiunque li riusa linkando PrevAI | PREZZARIO-1, MODELLI-2 |
-| D22 | Nome pubblico dell'archivio prezzi | "Prezzi ufficiali dei lavori — PrevAI" (descrittivo, cercabile); alternative: "Prezzario Italia PrevAI" | PREZZARIO-2 |
+| D22 | Nome pubblico dell'archivio prezzi | "Prezzi ufficiali dei lavori — PrevAI" (descrittivo, cercabile); alternative: "Prezzario Italia PrevAI". **Approvata il 2026-12-15: "Prezzi ufficiali dei lavori — PrevAI"** | PREZZARIO-2 |
 | D23 | Chi invia i comunicati e da quale indirizzo | il titolare, da un indirizzo stampa@prevai.it, firma "Il team di PrevAI" | PR-1 |
 | D24 | Sondaggio agli artigiani sì o no, ed eventuale piccolo incentivo (es. un mese gratis) | sì, dopo PR-1 | PR-2 |
 | D25 | Badge per i siti delle imprese e "powered by" nel widget: obbligatorio nei piani gratuiti, facoltativo in quelli a pagamento | sì | WIDGET-1 |

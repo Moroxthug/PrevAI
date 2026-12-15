@@ -8,6 +8,7 @@ import { SECTORS, CITIES, ACTIVE_CITIES, CITY_SECTORS } from "../src/data/seo-da
 import { BLOG_ARTICLES, BLOG_CATEGORIES } from "../src/data/blog-data.js";
 import { PUBLIC_ROUTES } from "../src/data/sitemap-routes.js";
 import { HELP_ARTICLES } from "../src/data/help-articles.js";
+import { PAGINE_PREZZI, PREZZI_AGGIORNATI, REGIONI_PREZZI } from "../src/data/prezzari/pagine.js";
 import { STRUMENTI } from "../src/data/strumenti.js";
 
 const BASE_URL = "https://prevai.it";
@@ -66,6 +67,11 @@ for (const article of HELP_ARTICLES) {
 // STRUMENTI-1: i calcolatori gratuiti (l'indice è in PUBLIC_ROUTES)
 for (const s of STRUMENTI) {
   entries.push(url(`${BASE_URL}/strumenti/${s.slug}/`, "0.8", "monthly", s.updatedAt));
+}
+
+// PREZZARIO-2: i prezzi ufficiali per lavoro e per regione
+for (const path of [...PAGINE_PREZZI.map((p) => p.slug), ...REGIONI_PREZZI.map((r) => `regione/${r}`)]) {
+  entries.push(url(`${BASE_URL}/prezzi/${path}/`, "0.8", "monthly", PREZZI_AGGIORNATI));
 }
 
 // Blog — categories get a stable aggregate date; articles use updatedAt when rewritten, else publishedAt

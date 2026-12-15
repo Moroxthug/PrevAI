@@ -1,7 +1,7 @@
 // Quali voci ufficiali descrivono ogni lavorazione.
 // Ogni riga è stata confermata leggendo il testo delle voci: cosa comprendono,
 // spessore, altezza, fornitura o sola posa. Le voci incerte non ci sono.
-// I codici sono quelli dei file ufficiali, senza il prefisso "TOS26_".
+// I codici sono quelli dei file ufficiali, senza il prefisso dell'edizione ("TOS27_").
 // Se cambi un codice qui, rilancia scripts/importa-prezzari.ts.
 import type { Lavorazione, Mestiere, MotivoAssenza, UnitaMisura, VociRegione } from "./tipi.ts";
 
@@ -29,6 +29,7 @@ const SOLA_POSA = "Solo posa, con colla o malta: il materiale da posare si paga 
 const RUBINETTERIA = "La Puglia comprende la rubinetteria ed esclude le opere murarie; la voce toscana non parla di rubinetteria.";
 const FINITURA_CAPPOTTO = "La voce pugliese esclude lo strato di finitura finale.";
 const LARGHEZZE_CARTONGESSO = "La Toscana ha un prezzo per ogni larghezza della struttura: 50, 100 e 150 mm.";
+const PRESE = "La Toscana comprende una quota della scatola di derivazione ed esclude le tracce nel muro; la Puglia esclude la scatola di derivazione.";
 const PIANI_DI_LAVORO = "La Puglia esclude i piani di lavoro. In entrambe il prezzo non comprende l'utile d'impresa, perché è un costo della sicurezza.";
 
 export const LAVORAZIONI: Lavorazione[] = [
@@ -60,7 +61,7 @@ export const LAVORAZIONI: Lavorazione[] = [
     ["tramezzo-forati-8", "Tramezzo in mattoni forati da 8 cm", "m²", ["01.C01.013.002"], ["01.E06.045.001"]],
     ["parete-forati-12", "Parete in mattoni forati da 12 cm", "m²", ["01.C01.011.002"], ["01.E06.047.001"]],
     ["parete-mattoni-pieni", "Parete in mattoni pieni", "m²", ["01.C01.002.001"], ["01.E06.043.001"]],
-    ["tramezzo-calcestruzzo-cellulare", "Tramezzo in blocchi di calcestruzzo cellulare", "m²", NO, ["01.E06.035.001", "01.E06.035.003"]],
+    ["tramezzo-calcestruzzo-cellulare", "Tramezzo in blocchi di calcestruzzo cellulare", "m²", ["01CAM.C01.040.002", "01CAM.C01.040.003"], ["01.E06.035.001", "01.E06.035.003"], "Due spessori: 10 e 12 cm. La Puglia esclude il sollevamento ai piani; la Toscana lo comprende."],
     ["parete-cartongesso", "Parete in cartongesso, una lastra per lato", "m²", ["01.C02.001.021", "01.C02.001.001", "01.C02.001.011"], ["01.E06.049.001"], LARGHEZZE_CARTONGESSO],
     ["parete-cartongesso-doppia", "Parete in cartongesso, due lastre per lato", "m²", ["01.C02.001.022", "01.C02.001.002", "01.C02.001.012"], ["01.E06.049.003"], LARGHEZZE_CARTONGESSO],
     ["controparete-cartongesso", "Controparete in cartongesso", "m²", ["01.C02.002.001", "01.C02.002.002"], CONTENUTO],
@@ -87,7 +88,7 @@ export const LAVORAZIONI: Lavorazione[] = [
     ["verniciatura-infissi-ferro", "Verniciatura a smalto di infissi in ferro", "m²", ["01.F04.006.001"], ["01.E16.105.001", "01.E16.105.003"], "La Toscana comprende la mano di antiruggine; la Puglia la conta a parte."],
     ["stucco-veneziano", "Stucco veneziano", "m²", NO, ["01.E16.073.001"]],
     ["posa-carta-da-parati", "Carta da parati", "m²", NO, ["01.E16.091.005"]],
-    ["rimozione-carta-da-parati", "Rimozione di carta da parati", "m²", ["02.A03.010.003"], ["01.E02.155.001"]],
+    ["rimozione-carta-da-parati", "Rimozione di carta da parati", "m²", ["02.A03.010.003"], ["01.E02.155.001"], "La voce pugliese è per un solo strato di carta; quella toscana comprende lo spostamento dei materiali di risulta in cantiere."],
   ]),
   ...gruppo("pavimenti", [
     ["massetto-sabbia-cemento-5", "Massetto in sabbia e cemento da 5 cm", "m²", ["01.E05.013.001"], ["01.E08.025.001"]],
@@ -101,7 +102,7 @@ export const LAVORAZIONI: Lavorazione[] = [
     ["posa-parquet-listoni", "Posa di parquet in listoni, con levigatura", "m²", ["01.E02.013.001"], CONTENUTO, SOLA_POSA],
     ["posa-parquet-prefinito", "Posa di parquet prefinito", "m²", ["01.E02.014.001"], CONTENUTO, SOLA_POSA],
     ["posa-battiscopa", "Posa di battiscopa", "m", ["01.E02.015.004"], CONTENUTO, SOLA_POSA],
-    ["posa-autobloccanti", "Posa di masselli autobloccanti", "m²", ["01.E02.018.001"], CONTENUTO, SOLA_POSA],
+    ["posa-autobloccanti", "Posa di masselli autobloccanti", "m²", ["01.E02.018.001"], CONTENUTO, "Solo posa, su uno strato di sabbia: i masselli si pagano a parte."],
     ["posa-rivestimento-gres", "Posa di rivestimento in gres", "m²", ["01.E03.014.008", "01.E03.014.010"], CONTENUTO, "Solo posa, con colla o malta: le piastrelle si pagano a parte. Due prezzi: lato fino a 30 cm e oltre 30 cm."],
     ["gres-30x60", "Pavimento in gres porcellanato 30x60, fornitura e posa", "m²", CONTENUTO, ["01.E12.091.005"]],
     ["gres-60x60", "Pavimento in gres porcellanato 60x60, fornitura e posa", "m²", CONTENUTO, ["01.E12.091.007"]],
@@ -152,13 +153,13 @@ export const LAVORAZIONI: Lavorazione[] = [
     ["punto-luce", "Punto luce sotto traccia", "cad", CONTENUTO, ["04.EL01.001.001"]],
     ["punto-comando", "Punto comando sotto traccia", "cad", CONTENUTO, ["04.EL01.003.001"]],
     ["punto-deviatore", "Punto comando deviato sotto traccia", "cad", CONTENUTO, ["04.EL01.003.005"]],
-    ["presa-10a", "Punto presa 10 A sotto traccia", "cad", CONTENUTO, ["04.EL01.005.001"]],
+    ["presa-10a", "Punto presa 10 A sotto traccia", "cad", ["07.G01.PLI20.0100A"], ["04.EL01.005.001"], PRESE],
     ["presa-16a", "Punto presa 16 A sotto traccia", "cad", CONTENUTO, ["04.EL01.005.011"]],
-    ["presa-bipasso", "Punto presa bipasso sotto traccia", "cad", CONTENUTO, ["04.EL01.005.019"]],
-    ["presa-unel", "Punto presa UNEL (schuko) sotto traccia", "cad", CONTENUTO, ["04.EL01.005.027"]],
-    ["presa-tv", "Punto presa TV", "cad", ["07.I05.060.002"], ["04.EL01.015.001"], "La Toscana parte da tubazioni già predisposte; la Puglia comprende la tubazione."],
-    ["punto-luce-vista", "Punto luce a vista in tubo rigido IP55", "cad", ["07.I05.150.001"], ["04.EL01.019.003"], "Il punto toscano comprende l'interruttore; quello pugliese è il solo punto luce."],
-    ["citofono", "Impianto citofonico o videocitofonico per una unità", "cad", ["07.I05.004.002"], CONTENUTO],
+    ["presa-bipasso", "Punto presa bipasso sotto traccia", "cad", ["07.G01.PLI20.0101A"], ["04.EL01.005.019"], PRESE],
+    ["presa-unel", "Punto presa UNEL (schuko) sotto traccia", "cad", ["07.G01.PLI20.0102A"], ["04.EL01.005.027"], PRESE],
+    ["presa-tv", "Punto presa TV", "cad", ["07.G01.PLI20.0303A"], ["04.EL01.015.001"], "La Toscana comprende una quota del cavo ed esclude antenna e opere murarie; la Puglia parte dai partitori di piano e comprende la tubazione."],
+    ["punto-luce-vista", "Punto luce a vista in tubo rigido IP55", "cad", ["07.G01.PLE55.0001A"], ["04.EL01.019.003"], "Il punto toscano comprende l'interruttore; quello pugliese è il solo punto luce."],
+    ["citofono", "Impianto citofonico per una unità", "cad", ["07.H02.ICT00.IC101"], CONTENUTO],
     ["fotovoltaico-3kw", "Impianto fotovoltaico da 3 kW senza accumulo", "cad", ["07.I10.010.015", "07.I10.010.020", "07.I10.010.025"], CONTENUTO, "Tre varianti: moduli da 450 W, moduli neri da 350 W, moduli neri su tetto piano con zavorre."],
     ["fotovoltaico-6kw", "Impianto fotovoltaico da 6 kW senza accumulo", "cad", ["07.I10.010.030"], CONTENUTO],
     ["fotovoltaico-6kw-accumulo", "Impianto fotovoltaico da 6 kW con accumulo", "cad", ["07.I10.010.035", "07.I10.010.040"], CONTENUTO],
@@ -208,7 +209,7 @@ export const LAVORAZIONI: Lavorazione[] = [
     ["prato-semina", "Prato a semina", "m²", ["09.E09.007.002"], ["16.OV05.005.001"], "Toscana fino a 500 m², Puglia fino a 1000 m². La Puglia comprende la concimazione e il primo taglio; la Toscana li esclude."],
     ["prato-rotoli", "Prato a rotoli", "m²", ["09.E09.009.001"], ["16.OV05.009.001"], "Toscana fino a 500 m², Puglia fino a 1000 m². La Puglia comprende la concimazione e il primo taglio; la Toscana li esclude."],
     ["taglio-prato", "Taglio del prato", "m²", ["09.V01.010.001"], ["16.OV05.015.001"], "La Puglia comprende raccolta e trasporto dell'erba; la Toscana è senza raccolta."],
-    ["potatura-siepe", "Potatura di siepe", "m²", ["09.V01.005.001"], ["16.OV08.011.001"]],
+    ["potatura-siepe", "Potatura di siepe", "m²", ["09.V01.005.001"], ["16.OV08.011.001"], "La voce toscana vale per siepi fino a 180 cm; quella pugliese è la potatura in forma sui tre lati."],
     ["abbattimento-albero", "Abbattimento di albero medio, in giardino", "cad", ["09.V02.020.002"], ["16.OV06.019.005"], "Albero tra 6 e 12 m in Toscana, tra 6 e 10 m in Puglia. La Puglia esclude lo smaltimento."],
   ]),
 ];

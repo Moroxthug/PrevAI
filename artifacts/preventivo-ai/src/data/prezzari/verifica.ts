@@ -34,7 +34,7 @@ export function problemiPrezzari(
 
   const perChiave = new Map<string, ValoriImportati["voci"][number]>();
   for (const v of valori.voci) {
-    const chiave = `${v.regione}:${v.codice.replace(/^TOS26_/, "")}`;
+    const chiave = `${v.regione}:${v.codice.replace(/^TOS\d\d_/, "")}`;
     if (perChiave.has(chiave)) problemi.push(`${chiave}: voce doppia`);
     perChiave.set(chiave, v);
     if (!v.codice || !v.voce || !v.articolo) problemi.push(`${chiave}: manca il codice o il testo ufficiale`);

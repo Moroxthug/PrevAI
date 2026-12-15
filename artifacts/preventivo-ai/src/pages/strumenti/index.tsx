@@ -63,7 +63,7 @@ export default function StrumentiIndexPage() {
           ))}
         </div>
         <p className="calc-hint" style={{ marginTop: 24 }}>
-          Cerchi i modelli? Ci sono il <Link href="/preventivi/modello-word/">modello di preventivo Word</Link>, il <Link href="/preventivi/modello-excel/">modello Excel</Link> e le <Link href="/blog/">guide del blog</Link>.
+          Per i prezzi di riferimento ci sono i <Link href="/prezzi/">prezzi ufficiali dei lavori</Link> dei prezzari regionali. Cerchi i modelli? Ci sono il <Link href="/preventivi/modello-word/">modello di preventivo Word</Link>, il <Link href="/preventivi/modello-excel/">modello Excel</Link> e le <Link href="/blog/">guide del blog</Link>.
         </p>
       </main>
     </div>

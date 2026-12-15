@@ -195,6 +195,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <button className="mnav-link" onClick={() => handleMobileNav("/whatsapp/")}>{t("nav.whatsapp")}</button>
               <button className="mnav-link" onClick={() => handleMobileNav("/blog/")}>{t("nav.guides")}</button>
               <button className="mnav-link" onClick={() => handleMobileNav("/strumenti/")}>{t("footer.freeTools")}</button>
+              <button className="mnav-link" onClick={() => handleMobileNav("/prezzi/")}>{t("footer.officialPrices")}</button>
               <button className="mnav-link" onClick={() => handleMobileNav("/help/")}>{t("footer.helpCenter")}</button>
               {!isSignedIn ? (
                 <button className="mnav-link" onClick={() => handleMobileNav("/sign-in")}>{t("nav.signIn")}</button>
@@ -253,6 +254,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           <FooterCol title={t("footer.guides")} folded={phone}>
             <Link href="/blog/">{t("footer.blog")}</Link>
             <Link href="/strumenti/">{t("footer.freeTools")}</Link>
+            <Link href="/prezzi/">{t("footer.officialPrices")}</Link>
             <Link href="/preventivi/modello-excel/">{t("footer.excelTemplate")}</Link>
             <Link href="/preventivi/modello-word/">{t("footer.wordTemplate")}</Link>
             <Link href="/preventivi/come-fare-preventivo/">{t("footer.howToQuote")}</Link>

@@ -19,6 +19,7 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./App";
 import type { Lang } from "./i18n/translations";
 import { HELP_ARTICLES } from "./data/help-articles";
+import { PAGINE_PREZZI, REGIONI_PREZZI } from "./data/prezzari/pagine";
 import { STRUMENTI } from "./data/strumenti";
 
 /** Routes rendered at build time. Keep in sync with SSR_PAGE_RE in main.tsx. */
@@ -42,6 +43,10 @@ export const SSR_PAGES: ReadonlyArray<{ path: string; lang: Lang }> = [
   // STRUMENTI-1: i calcolatori gratuiti.
   { path: "/strumenti", lang: "it" },
   ...STRUMENTI.map((s) => ({ path: `/strumenti/${s.slug}`, lang: "it" as const })),
+  // PREZZARIO-2: i prezzi dei prezzari regionali.
+  { path: "/prezzi", lang: "it" },
+  ...PAGINE_PREZZI.map((p) => ({ path: `/prezzi/${p.slug}`, lang: "it" as const })),
+  ...REGIONI_PREZZI.map((r) => ({ path: `/prezzi/regione/${r}`, lang: "it" as const })),
 ];
 
 export async function renderPage(path: string, lang: Lang): Promise<string> {

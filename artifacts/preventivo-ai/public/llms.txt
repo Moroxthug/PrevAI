@@ -35,6 +35,7 @@ prevai (https://www.prevai.it) è pensato per il mercato italiano: terminologia 
 
 ## Risorse pratiche
 
+- [Prezzi ufficiali dei lavori](https://prevai.it/prezzi/): prezzi dei prezzari regionali di Toscana e Puglia per 153 lavorazioni, con codice ufficiale, atto e CSV in licenza CC BY 4.0.
 - [Come fare un preventivo](https://www.prevai.it/seo/come-fare-preventivo/): guida passo-passo per creare un preventivo professionale.
 - [Modello Excel](https://www.prevai.it/seo/modello-excel/): template scaricabile in formato Excel.
 - [Modello Word](https://www.prevai.it/seo/modello-word/): template scaricabile in formato Word.

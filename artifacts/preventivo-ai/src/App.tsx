@@ -31,6 +31,9 @@ const MappaSitoPage = lazy(() => import("@/pages/mappa-sito"));
 const HelpIndexPage = lazy(() => import("@/pages/help/index"));
 const HelpArticlePage = lazy(() => import("@/pages/help/[slug]"));
 const HelpVideosPage = lazy(() => import("@/pages/help/video"));
+const PrezziIndexPage = lazy(() => import("@/pages/prezzi/index"));
+const PrezziLavoriPage = lazy(() => import("@/pages/prezzi/[slug]"));
+const PrezziRegionePage = lazy(() => import("@/pages/prezzi/regione"));
 const StrumentiIndexPage = lazy(() => import("@/pages/strumenti/index"));
 const StrumentoPage = lazy(() => import("@/pages/strumenti/[slug]"));
 const AmministrazioneLandingPage = lazy(() => import("@/pages/amministrazione"));
@@ -253,6 +256,10 @@ function Router() {
       <Route path={PATHS.MAPPA_SITO} component={() => <Suspense fallback={null}><MappaSitoPage /></Suspense>} />
       {/* Help centre — Phase 70; articles from HELP_ARTICLES */}
       <Route path="/help/video" component={() => <PublicLayout><Suspense fallback={<PageFallback />}><HelpVideosPage /></Suspense></PublicLayout>} />
+      {/* PREZZARIO-2: prezzi dei prezzari regionali (prerenderizzati e idratati) */}
+      <Route path="/prezzi/regione/:regione" component={() => <PublicLayout><Suspense fallback={<PageFallback />}><PrezziRegionePage /></Suspense></PublicLayout>} />
+      <Route path="/prezzi/:slug" component={() => <PublicLayout><Suspense fallback={<PageFallback />}><PrezziLavoriPage /></Suspense></PublicLayout>} />
+      <Route path={PATHS.PREZZI} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><PrezziIndexPage /></Suspense></PublicLayout>} />
       {/* STRUMENTI-1: calcolatori gratuiti (prerenderizzati e idratati come /help/) */}
       <Route path="/strumenti/:slug" component={() => <PublicLayout><Suspense fallback={<PageFallback />}><StrumentoPage /></Suspense></PublicLayout>} />
       <Route path={PATHS.STRUMENTI} component={() => <PublicLayout><Suspense fallback={<PageFallback />}><StrumentiIndexPage /></Suspense></PublicLayout>} />
