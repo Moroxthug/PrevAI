@@ -137,8 +137,8 @@ for (const f of files) {
   for (const m of src.matchAll(textRe)) {
     const text = m[1]!.trim();
     if (!looksEnglish(text)) continue;
-    // frammenti di codice: "=> x", pezzi di template, css
-    if (/=>|\bconst\b|\breturn\b|className=/.test(text)) continue;
+    // frammenti di codice: "=> x", "&& (", pezzi di template, css
+    if (/=>|&& ?\($|\bconst\b|\breturn\b|className=/.test(text)) continue;
     target.push({ file: rel(f), line: lineOf(m.index!), text });
   }
   for (const m of src.matchAll(attrRe)) {
