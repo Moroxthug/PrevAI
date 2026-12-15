@@ -34,7 +34,7 @@ Regola per PREZZARIO-1: **nessun valore entra nel repo da una riga che non sia U
 | 14 | Abruzzo | **2026** | DGR n. 434 del 22/07/2026 (BURAT ord. n. 31 del 05/08/2026) | volumi separati: opere edili, manodopera e noli, impianti elettrici, impianti tecnologici | U |
 | 15 | Molise | **2026** | DGR n. 14 del 28/01/2026 (BURM n. 4 del 31/01/2026) | fino al 31/12/2026, transitorio al 30/06/2027; refusi corretti a maggio 2026 | S |
 | 16 | Campania | **2026** | DGR n. 14 del 29/01/2026 (BURC n. 6 del 02/02/2026) | portale `prezzario.regione.campania.it`; FAQ ufficiali del 30/06/2026 | S |
-| 17 | Puglia | **2026** | **numero in disaccordo**: DGR n. 774 del 16/06/2026 (rivenditore) oppure codice LLP/DEL/2026/00009 (allegati) | dataset ufficiale su `dati.puglia.it` | ? (atto), U (dataset) |
+| 17 | Puglia | **2026** | DGR n. 774 del 16/06/2026 (LLP/DEL/2026/00009 è il codice interno della stessa proposta) | dataset ufficiale su `dati.puglia.it` | U |
 | 18 | Basilicata | **2026** | DGR n. 387 del 30/06/2026 (BUR n. 31 del 01/07/2026); agg. DGR n. 494 del 12/08/2026 | "Tariffa unificata di riferimento"; fino al 31/12/2026 | S |
 | 19 | Calabria | **2025, prorogato** | DGR n. 219 del 21/05/2025; proroga DGR n. 347 del 25/06/2026 (BURC n. 142 dell'08/07/2026) | valido fino al 30/09/2026 "e comunque fino all'approvazione del nuovo"; il 2026 è in redazione | U (2025), S (proroga) |
 | 20 | Sicilia | **2024, prorogato** | D.A. n. 2/Gab del 17/01/2024 (GURS n. 6 del 02/02/2024), rettifiche D.A. n. 44/Gab del 03/07/2024 | proroga al 31/12/2026 con D.A. n. 3/Gab del 06/03/2026; il 2027 è in preparazione | U |
@@ -58,14 +58,17 @@ Per le pagine regionali di PREZZARIO-2 questo va **scritto in chiaro** ("in Sici
 |---|---|---|---|---|
 | Puglia | XML, RDF, XLSX, CSV su `dati.puglia.it` | **CC BY 4.0** (metadati del dataset) | **Sì**, citando la fonte | U |
 | Umbria | XLSX, ZIP su `dati.regione.umbria.it` | **CC BY 4.0** (metadati del dataset) | **Sì**, citando la fonte | U |
-| Toscana | XLS, PDF, XML, CSV, "open data senza registrazione" (anche su `dati.toscana.it`) | **non scritta** sulle pagine trovate | probabile sì (vedi §4), da confermare sul campo "licenza" del dataset | U (formati) |
-| Veneto | ODS, XML, PDF | non trovata | da verificare | U (formati) |
+| Toscana | XLS, PDF, XML, CSV, "open data senza registrazione" (anche su `dati.toscana.it`) | **CC BY 4.0** (metadati del dataset `prezzario-lavori-2026`) | **Sì**, citando la fonte | U |
+| Veneto | ODS, XML, PDF | riuso "non per fini commerciali" | **No**: solo link | U |
 | Lombardia | PDF, XLS, HTML, XML | **condizioni della piattaforma restrittive**: dati di proprietà della Regione, nessun uso senza consenso scritto, da mostrare senza modifiche (testo per gli "Aderenti") | **No, finché non c'è un consenso scritto o una licenza aperta.** Fino ad allora: link al file ufficiale, senza valori | S |
 | Friuli Venezia Giulia | PDF, Excel, consultazione web per voce | "liberamente utilizzabile dal pubblico" (pagina regionale) | probabile sì, da confermare | U |
 | Piemonte | piattaforma web, PDF, Excel | non trovata | da verificare | U (formati) |
 | Emilia-Romagna | PDF, Excel | non trovata | da verificare | U (formati) |
-| Trento | PDF, ODS (e DCF per software) | non trovata | da verificare | S |
-| Altri (VdA, Bolzano, Liguria, Marche, Lazio, Abruzzo, Molise, Campania, Basilicata, Calabria, Sicilia, Sardegna) | quasi sempre PDF; alcuni anche XLS o portale web | non trovata | da verificare | — |
+| Trento | PDF, ODS (e DCF per software) | dati aperti solo per l'edizione 2018 | non per l'edizione in vigore | U |
+| Sicilia | PDF | **CC BY 4.0** | **Sì**, ma va estratto dal PDF | U |
+| Campania | dati aperti solo 2023–2024 | non trovata per il 2026 | da verificare | U |
+| Bolzano | dati aperti solo 2009–2017 | CC0 su quelle edizioni | non per l'edizione in vigore | U |
+| Altri (VdA, Liguria, Marche, Lazio, Abruzzo, Molise, Basilicata, Calabria, Sardegna) | quasi sempre PDF; alcuni anche XLS o portale web | non trovata | da verificare | — |
 
 **Cosa vale in generale:**
 - **Il Codice dei contratti** (D.Lgs. 36/2023, art. 41 c. 13 e Allegato I.14) chiede che i prezzari siano pubblicati **gratuitamente e in formato aperto**.
@@ -90,11 +93,13 @@ Cosa abbiamo trovato per ogni regione. Sono tutte **fonti secondarie (S)**: il v
 | Piemonte | 16 % (13–17 % su scelta motivata del progettista) | 10 % | totale +27,60 % |
 | Lombardia | 15 % (16–17 % per cantieri complessi) | 10 % | |
 | Emilia-Romagna | 16 % | 10 % | |
-| Toscana | 16 % | 10 % | |
+| Toscana | 16 % | 10 % | verificato sui prezzi; ponteggi senza utile |
+| Puglia | 15 % | 10 % | verificato sui prezzi; ponteggi senza utile |
+| Veneto | 15 % | 10 % | |
 | Abruzzo | 15 % | 10 % | confermati rispetto al 2025 |
 | Basilicata | 15 % | 10 % | utile calcolato anche sulle spese generali |
 | Campania | 17 % su tutti gli articoli | 10 % | dalle FAQ regionali del 30/06/2026 |
-| Altri 14 enti | da leggere nella nota metodologica | — | |
+| Altri 12 enti | da leggere nella nota metodologica | — | |
 
 **Per le pagine:** ogni prezzo va mostrato **con** spese generali e utile, come lo pubblica la regione, e la pagina dice quali percentuali contiene. Differenze di 1–2 punti tra regioni spiegano già una parte delle differenze di prezzo. Le voci della sicurezza in alcune regioni hanno solo le spese generali, senza utile: in PREZZARIO-1 si escludono dal confronto.
 
@@ -114,6 +119,14 @@ Cosa abbiamo trovato per ogni regione. Sono tutte **fonti secondarie (S)**: il v
 6. **Aggiornamento:** le regioni pubblicano tra dicembre e agosto.
    - Prima del lancio va fatto un controllo di questa tabella.
    - Poi ogni anno: è anche la notizia "prezzi 2027 contro 2026" del piano.
+
+## 4-bis. Cosa è stato importato (PREZZARIO-1, 2026-12-14)
+
+- **Importate:** Toscana 2026 e Puglia 2026. La verifica sulle licenze ha cambiato le regioni di partenza del §4: il Veneto esce (vieta l'uso commerciale).
+- **In attesa:** Umbria e Sicilia hanno una licenza aperta, ma i loro server non rispondono dalla rete usata per l'import. Basta scaricare i file da un'altra rete.
+- **Toscana 2027:** pubblicata il 14/12/2026 (dataset `prezzario-lavori-2027`, CC BY). Va importata prima di mettere online le pagine.
+- **Valore mostrato per la Toscana:** la forbice tra le 10 province. Nel repo ci sono anche i singoli valori provinciali.
+- **Per aggiungere una regione:** fonte in `fonti.ts`, codici in `corrispondenze.ts` letti voce per voce, lettore del file in `scripts/importa-prezzari.ts`.
 
 ## 5. Fonti principali consultate
 
