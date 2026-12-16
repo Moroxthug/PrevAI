@@ -35,7 +35,9 @@ export function readPushKeys(): PushKeys | null {
 export function generateVapidKeys(): { publicKey: string; privateKey: string } {
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
-  return { publicKey: b64url(ecdh.getPublicKey()), privateKey: b64url(ecdh.getPrivateKey()) };
+  // Node drops leading zero bytes from the private key (about 1 in 256): put them back.
+  const priv = ecdh.getPrivateKey();
+  return { publicKey: b64url(ecdh.getPublicKey()), privateKey: b64url(Buffer.concat([Buffer.alloc(32 - priv.length), priv])) };
 }
 
 function vapidPrivateKeyObject(keys: PushKeys) {

@@ -20,6 +20,12 @@ describe("webPush", () => {
     expect(k.publicKey).not.toMatch(/[+/=]/);
   });
 
+  test("a private key that starts with a zero byte is still 32 bytes", () => {
+    // Node drops the leading zeros: about one key in 256 came out short, and nothing could be signed with it.
+    const lengths = new Set(Array.from({ length: 4000 }, () => Buffer.from(generateVapidKeys().privateKey, "base64url").length));
+    expect([...lengths]).toEqual([32]);
+  });
+
   test("aes128gcm round-trips through the subscriber's private key", () => {
     const { ua, auth, sub } = subscriber();
     const msg = Buffer.from(JSON.stringify({ title: "Invoice paid", body: "Marie paid $1,250.00", link: "/dashboard/invoices/1" }));
