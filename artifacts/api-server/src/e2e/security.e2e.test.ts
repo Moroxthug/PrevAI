@@ -65,6 +65,9 @@ import {
   supplierOrdersTable,
   assistantSuggestionsTable,
   assistantActivityTable,
+  accountExportsTable,
+  richiesteClientiTable,
+  richiesteImpreseTable,
   authSessionsTable,
   authUsersTable,
 } from "@workspace/db";
@@ -100,6 +103,7 @@ let A: TestUser;
 let B: TestUser;
 let fx: Fixtures = {};
 let signedPdfObjectPath = "";
+const RICHIESTA_EMAIL = "cliente-riservato-e2e@example.invalid";
 
 async function seedOrgA(): Promise<Fixtures> {
   const userId = A.userId;
@@ -187,6 +191,23 @@ async function seedOrgA(): Promise<Fixtures> {
   f.suggestion = await ins(db.insert(assistantSuggestionsTable).values({ userId, key: `reminder:e2e:${randomUUID()}`, kind: "reminder", payload: {} }).returning());
   f.activity = await ins(db.insert(assistantActivityTable).values({ userId, kind: "order", title: "Ordine E2E", undo: "undo", undoData: { entity: "order", id: f.supplierOrder } }).returning());
 
+  // GDPR-1: un'esportazione pronta con una parte scaricabile (un file che nello storage c'è davvero: il contratto firmato).
+  f.export = await ins(
+    db
+      .insert(accountExportsTable)
+      .values({ userId, requestedByUserId: userId, email: "e2e-export@example.invalid", stato: "pronta", parts: [{ n: 1, kind: "dati", path: signedPdfObjectPath, bytes: 100, files: 0 }], readyAt: new Date(), expiresAt: new Date(Date.now() + 86_400_000) })
+      .returning(),
+  );
+  // FUNNEL-7: una richiesta già presa da A, in una zona che serve anche B: così B supera il controllo
+  // della zona e a fermarla è proprio il fatto che la richiesta è di A.
+  for (const org of [A, B]) await db.insert(richiesteImpreseTable).values({ userId: org.userId, attive: true, mestieri: ["imbianchino"], province: ["MI"] });
+  f.richiesta = await ins(
+    db
+      .insert(richiesteClientiTable)
+      .values({ lavoro: "imbianchino", provincia: "MI", descrizione: "Tinteggiare due stanze", tempi: "subito", nome: "Cliente Riservato E2E", email: RICHIESTA_EMAIL, consensoInoltro: true, consensoVersione: "e2e", stato: "presa", presaDa: userId, presaAt: new Date(), eliminaDopo: new Date(Date.now() + 86_400_000) })
+      .returning(),
+  );
+
   // Clients are virtual (md5 of the quote's client fields) — read the id back the way the UI does.
   const clients = await A.api("/api/clients");
   f.client = clients.body?.[0]?.id ?? randomUUID();
@@ -232,6 +253,11 @@ function resolveParams(route: MatrixRoute, f: Fixtures): { path: string; unseede
       out.push("bozza");
       continue;
     }
+    // GDPR-1: il numero della parte dello ZIP: la 1 esiste davvero, a contare è l'esportazione di A davanti.
+    if (name === "n") {
+      out.push("1");
+      continue;
+    }
     if (name === "azione") {
       out.push("ignora");
       continue;
@@ -254,6 +280,7 @@ function resolveParams(route: MatrixRoute, f: Fixtures): { path: string; unseede
           ["/api/schedule/blocks", "block"], ["/api/service-calls", "serviceCall"], ["/api/calendar/feeds", "feed"],
           ["/api/field-reports", "fieldReport"], ["/api/fiscale/calendario/promemoria", "reminder"], ["/api/inventory/items", "inventoryItem"], ["/api/suppliers", "supplier"],
           ["/api/assistant/company/suggestions", "suggestion"], ["/api/assistant/company/activity", "activity"], ["/api/archive/clients", "clientRow"],
+          ["/api/account/export", "export"], ["/api/richieste-impresa/richieste", "richiesta"],
         ];
         id = byPrefix.find(([p]) => prefix === p)?.[1];
         // POCKET-2: la scheda del cliente per l'app e la modifica usano l'uuid della riga, non l'md5 dell'elenco storico.
@@ -371,6 +398,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // Le richieste dei clienti non hanno user_id: cleanupAll non le vede.
+  await db.delete(richiesteClientiTable).where(eq(richiesteClientiTable.email, RICHIESTA_EMAIL));
   await cleanupAll();
   await stopServer();
 });
@@ -517,8 +546,37 @@ describe("cross-tenant access (IDOR sweep over the route matrix)", () => {
     }
     console.log(`IDOR sweep: ${routes.length} routes — ${tally.tenantRejected} rejected as foreign (403/404), ${tally.validatedFirst} failed body validation first (400), ${tally.other} other 4xx; unseeded params on ${tally.unseeded.length} route(s)${tally.unseeded.length ? ": " + tally.unseeded.join(", ") : ""}`);
     expect(failures).toEqual([]);
-    // If a param has no fixture, a random uuid is used — that still proves "no 2xx" but not real scoping. Keep this list short.
-    expect(tally.unseeded.length).toBeLessThanOrEqual(2);
+    // A param without a fixture gets a random uuid, which proves "no 2xx" but not real scoping:
+    // a new route must seed its row in seedOrgA() and map it in resolveParams().
+    expect(tally.unseeded).toEqual([]);
+  });
+
+  test("a data export and a claimed customer request stay with the company that owns them", async () => {
+    // Positive control: the same addresses work for A.
+    expect((await A.api(`/api/account/export/${fx.export}/continue`, { body: {} })).status).toBe(200);
+    const part = await A.api(`/api/account/export/${fx.export}/parts/1`);
+    expect(part.status).toBe(200);
+    expect(part.body.url).toBeTruthy();
+    const mine = await A.api("/api/richieste-impresa/richieste");
+    expect(mine.body.prese.map((r: { id: string }) => r.id)).toContain(fx.richiesta);
+
+    expect((await B.api(`/api/account/export/${fx.export}/continue`, { body: {} })).status).toBe(404);
+    expect((await B.api(`/api/account/export/${fx.export}/parts/1`)).status).toBe(404);
+
+    // B works in the same trade and province, so only A's claim stands in the way.
+    const claim = await B.api(`/api/richieste-impresa/richieste/${fx.richiesta}/prendi`, { body: {} });
+    expect(claim.status).toBe(409);
+    expect(claim.body.error).toBe("PRESA");
+    const theirs = await B.api("/api/richieste-impresa/richieste");
+    expect(theirs.status).toBe(200);
+    expect(theirs.body.impostazioni.attive).toBe(true);
+    for (const body of [claim.body, theirs.body]) {
+      expect(JSON.stringify(body)).not.toContain(fx.richiesta);
+      expect(JSON.stringify(body)).not.toContain(RICHIESTA_EMAIL);
+      expect(JSON.stringify(body)).not.toContain("Cliente Riservato");
+    }
+    const [row] = await db.select().from(richiesteClientiTable).where(eq(richiesteClientiTable.id, fx.richiesta!));
+    expect(row!.presaDa).toBe(A.userId);
   });
 
   test("a team member with the viewer role cannot read A's rows either (role ≠ tenant)", async () => {
