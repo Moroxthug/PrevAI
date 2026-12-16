@@ -8,15 +8,28 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "vitest";
 import { db, quotesTable, businessProfilesTable, incentivesCatalogTable, type QuoteClientData } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { inArray, eq } from "drizzle-orm";
 import "../automations/index.js";
 import { startServer, stopServer, createOrg, seedQuote, cleanupAll, api, daysAgo, publicRef } from "./harness.js";
 import { sentEmails } from "./mailbox.js";
 
+// I bandi veri scadono e il cron li chiude: le prove sul territorio usano due bandi propri, senza scadenza.
+const CODICI_E2E = ["E2E_MILANO", "E2E_LOMBARDIA_EFF", "E2E_SCADUTO"];
+const togliBandiE2e = () => db.delete(incentivesCatalogTable).where(inArray(incentivesCatalogTable.codice, CODICI_E2E));
+
 describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
-  beforeAll(startServer);
+  beforeAll(async () => {
+    await startServer();
+    // La prima lettura semina il catalogo se è vuoto: i bandi di prova vanno aggiunti dopo.
+    await api("/api/public/incentives");
+    await togliBandiE2e();
+    await db.insert(incentivesCatalogTable).values([
+      { level: "comunale", codice: "E2E_MILANO", titolo: "Bando Comune di Milano (prova e2e)", descrizione: "x", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti", tipoAgevolazione: "fondo_perduto", massimaleContributo: "3000.00" },
+      { level: "regionale", codice: "E2E_LOMBARDIA_EFF", titolo: "Bando Regione Lombardia (prova e2e)", descrizione: "x", regione: "Lombardia", categoriaIntervento: "efficienza_energetica", tipoAgevolazione: "fondo_perduto", massimaleContributo: "5000.00" },
+    ]);
+  });
   afterAll(async () => {
-    await db.delete(incentivesCatalogTable).where(eq(incentivesCatalogTable.codice, "E2E_SCADUTO"));
+    await togliBandiE2e();
     await cleanupAll();
     await stopServer();
   });
@@ -35,13 +48,14 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
 
     const lombardia = await api("/api/public/incentives?regione=Lombardia&categoria=efficienza_energetica");
     const lomb = lombardia.body.incentives as { level: string; regione: string | null; codice: string }[];
-    expect(lomb.some((i) => i.codice === "LOMBARDIA_EFF_2026")).toBe(true);
+    expect(lomb.some((i) => i.codice === "E2E_LOMBARDIA_EFF")).toBe(true);
     expect(lomb.every((i) => i.level === "statale" || i.regione === "Lombardia")).toBe(true);
 
     const piemonte = await api("/api/public/incentives?regione=Piemonte&categoria=tinteggiatura");
     const piem = piemonte.body.incentives as { level: string; codice: string }[];
     // Tinteggiatura: solo i bandi "tutti"/"ristrutturazione" — il bando caldaie (efficienza) resta fuori
     expect(piem.some((i) => i.codice === "PIEMONTE_CALDAIE")).toBe(false);
+    expect(piem.some((i) => i.codice.startsWith("E2E_"))).toBe(false); // i bandi della Lombardia non escono in Piemonte
     expect(piem.some((i) => i.codice === "BONUS_CASA_50")).toBe(true);
     expect(piem.some((i) => i.codice === "ECOBONUS_65")).toBe(false);
   });

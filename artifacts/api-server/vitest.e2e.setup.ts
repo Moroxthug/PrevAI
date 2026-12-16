@@ -71,13 +71,14 @@ process.env.RESEND_API_KEY = "re_e2e_mock";
 process.env.INCENTIVES_SOURCE_FETCH = "off";
 vi.mock("resend", async () => {
   const { sentEmails } = await import("./src/e2e/mailbox.ts");
+  type Msg = { to: string | string[]; subject: string; from: string; html?: string; text?: string; headers?: Record<string, string> };
+  const keep = (msg: Msg, batch?: boolean) => {
+    sentEmails.push({ to: Array.isArray(msg.to) ? msg.to : [msg.to], subject: msg.subject, from: msg.from, html: msg.html ?? msg.text ?? "", headers: msg.headers, batch });
+    return { id: `e2e-${sentEmails.length}` };
+  };
   class Resend {
-    emails = {
-      send: async (msg: { to: string | string[]; subject: string; from: string; html?: string; text?: string }) => {
-        sentEmails.push({ to: Array.isArray(msg.to) ? msg.to : [msg.to], subject: msg.subject, from: msg.from, html: msg.html ?? msg.text ?? "" });
-        return { data: { id: `e2e-${sentEmails.length}` }, error: null };
-      },
-    };
+    emails = { send: async (msg: Msg) => ({ data: keep(msg), error: null }) };
+    batch = { send: async (msgs: Msg[]) => ({ data: { data: msgs.map((m) => keep(m, true)) }, error: null }) };
   }
   return { Resend };
 });

@@ -1,7 +1,7 @@
 // Every email the mocked Resend SDK "sends" during an e2e run lands here (see
 // vitest.e2e.setup.ts). Tests read it to assert a message went out and to
 // whom, without any real delivery.
-export type SentEmail = { to: string[]; subject: string; from: string; html: string };
+export type SentEmail = { to: string[]; subject: string; from: string; html: string; headers?: Record<string, string>; /** Sent with `resend.batch.send` (campaigns). */ batch?: boolean };
 export const sentEmails: SentEmail[] = [];
 
 export function emailsTo(address: string): SentEmail[] {

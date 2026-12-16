@@ -1,21 +1,17 @@
 // EMAIL-2 against a real database (staging): audience filters, the frozen
 // recipient list, batched sending, the unsubscribe link, no double sends.
-// Resend is mocked — nothing leaves the machine.
+// Resend is mocked by vitest.e2e.setup.ts — nothing leaves the machine. (A mock
+// in this file would not work: the files share one module cache, so the app may
+// already hold the shared one.)
 
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db, authUsersTable, emailEventsTable, settingsTable, emailCampaignsTable, emailCampaignRecipientsTable, marketingPreferencesTable } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
+import { sentEmails } from "./mailbox.js";
 
-type Mail = { to: string[]; subject: string; html: string; headers?: Record<string, string> };
-const batches: Mail[][] = [];
-const singles: Mail[] = [];
-vi.mock("resend", () => ({
-  Resend: class {
-    emails = { send: async (m: Mail) => (singles.push(m), { data: { id: "single" }, error: null }) };
-    batch = { send: async (ms: Mail[]) => (batches.push(ms), { data: { data: ms.map((_, i) => ({ id: `re_${batches.length}_${i}` })) }, error: null }) };
-  },
-}));
+const mailboxStart = sentEmails.length;
+const batched = () => sentEmails.slice(mailboxStart).filter((m) => m.batch);
 
 const tag = randomUUID().slice(0, 8);
 const ids = { ok: `e2e-camp-ok-${tag}`, unsub: `e2e-camp-unsub-${tag}`, bounced: `e2e-camp-bounce-${tag}`, unverified: `e2e-camp-unver-${tag}` };
@@ -24,7 +20,6 @@ let previousIdentity: string | undefined;
 let campaignId = "";
 
 beforeAll(async () => {
-  process.env.RESEND_API_KEY ??= "re_test";
   const now = new Date();
   await db.insert(authUsersTable).values([
     { id: ids.ok, name: "anna verdi", email: mail("ok"), emailVerified: true, createdAt: now, updatedAt: now },
@@ -39,6 +34,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // Campaigns have their own sender: leave only the transactional emails for integrations.e2e.test.ts to check.
+  sentEmails.length = mailboxStart;
   if (campaignId) await db.delete(emailCampaignsTable).where(eq(emailCampaignsTable.id, campaignId));
   await db.delete(emailEventsTable).where(eq(emailEventsTable.subject, "x"));
   await db.delete(authUsersTable).where(inArray(authUsersTable.id, Object.values(ids)));
@@ -74,7 +71,10 @@ describe("EMAIL-2 campaigns", () => {
 
     await expect(svc.startCampaign(c.id)).rejects.toMatchObject({ code: "NO_TEST" });
     await svc.sendTest(c.id, [mail("ok")], ids.ok, "Anna Verdi");
-    expect(singles.at(-1)!.subject).toMatch(/^\[PROVA\]/);
+    const test = sentEmails.at(-1)!;
+    expect(test.subject).toMatch(/^\[PROVA\]/);
+    expect(test.to).toEqual([mail("ok")]);
+    expect(test.from).toBe(svc.CAMPAIGN_FROM);
 
     await db.delete(settingsTable).where(eq(settingsTable.key, "campaign_sender_identity"));
     await expect(svc.startCampaign(c.id)).rejects.toMatchObject({ code: "NO_IDENTITY" });
@@ -85,9 +85,9 @@ describe("EMAIL-2 campaigns", () => {
     const progress = await svc.processCampaign(c.id, 20_000);
     expect(progress.remaining).toBe(0);
 
-    const sentTo = batches.flat().map((m) => m.to[0]);
+    const sentTo = batched().map((m) => m.to[0]);
     expect(sentTo.filter((e) => e === mail("ok"))).toHaveLength(1);
-    const anna = batches.flat().find((m) => m.to[0] === mail("ok"))!;
+    const anna = batched().find((m) => m.to[0] === mail("ok"))!;
     expect(anna.html).toContain("Ciao Anna,");
     expect(anna.html).toContain("P.IVA 00000000000");
     expect(anna.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
@@ -97,9 +97,9 @@ describe("EMAIL-2 campaigns", () => {
     expect(done.sentCount).toBe(done.recipientsTotal);
 
     // Running again sends nothing.
-    const before = batches.length;
+    const before = batched().length;
     await svc.processCampaign(c.id, 5_000);
-    expect(batches.length).toBe(before);
+    expect(batched().length).toBe(before);
 
     // The link in the email unsubscribes Anna.
     const token = /unsubscribe\?token=([a-f0-9]+)/.exec(anna.html)![1]!;
