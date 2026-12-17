@@ -13,8 +13,8 @@ import "../automations/index.js";
 import { startServer, stopServer, createOrg, seedQuote, cleanupAll, api, daysAgo, publicRef } from "./harness.js";
 import { sentEmails } from "./mailbox.js";
 
-// I bandi veri scadono e il cron li chiude: le prove sul territorio usano due bandi propri, senza scadenza.
-const CODICI_E2E = ["E2E_MILANO", "E2E_LOMBARDIA_EFF", "E2E_SCADUTO"];
+// I bandi veri scadono e il cron li chiude: le prove sul territorio usano bandi propri, senza scadenza. Uno non è verificato a mano: non deve uscire mai (WIDGET-1).
+const CODICI_E2E = ["E2E_MILANO", "E2E_LOMBARDIA_EFF", "E2E_NON_VERIFICATO", "E2E_SCADUTO"];
 const togliBandiE2e = () => db.delete(incentivesCatalogTable).where(inArray(incentivesCatalogTable.codice, CODICI_E2E));
 
 describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
@@ -24,8 +24,9 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
     await api("/api/public/incentives");
     await togliBandiE2e();
     await db.insert(incentivesCatalogTable).values([
-      { level: "comunale", codice: "E2E_MILANO", titolo: "Bando Comune di Milano (prova e2e)", descrizione: "x", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti", tipoAgevolazione: "fondo_perduto", massimaleContributo: "3000.00" },
-      { level: "regionale", codice: "E2E_LOMBARDIA_EFF", titolo: "Bando Regione Lombardia (prova e2e)", descrizione: "x", regione: "Lombardia", categoriaIntervento: "efficienza_energetica", tipoAgevolazione: "fondo_perduto", massimaleContributo: "5000.00" },
+      { level: "comunale", codice: "E2E_MILANO", titolo: "Bando Comune di Milano (prova e2e)", descrizione: "x", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti", tipoAgevolazione: "fondo_perduto", massimaleContributo: "3000.00", humanVerified: true },
+      { level: "regionale", codice: "E2E_LOMBARDIA_EFF", titolo: "Bando Regione Lombardia (prova e2e)", descrizione: "x", regione: "Lombardia", categoriaIntervento: "efficienza_energetica", tipoAgevolazione: "fondo_perduto", massimaleContributo: "5000.00", humanVerified: true },
+      { level: "comunale", codice: "E2E_NON_VERIFICATO", titolo: "Bando inventato (prova e2e)", descrizione: "x", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti", tipoAgevolazione: "fondo_perduto", massimaleContributo: "9000.00" },
     ]);
   });
   afterAll(async () => {
@@ -45,6 +46,8 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
       expect(inc).not.toHaveProperty("province");
       expect(inc).not.toHaveProperty("incomeTested");
     }
+
+    expect(all.body.incentives.filter((i: { level: string; humanVerified: boolean }) => i.level !== "statale" && !i.humanVerified)).toEqual([]);
 
     const lombardia = await api("/api/public/incentives?regione=Lombardia&categoria=efficienza_energetica");
     const lomb = lombardia.body.incentives as { level: string; regione: string | null; codice: string }[];
@@ -128,6 +131,7 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
     // "Ristrutturazione cucina" → categoria ristrutturazione: il bando comunale "tutti" di Milano c'è, il regionale energetico no
     expect(list.some((i) => /Comune di Milano/.test(i.titolo))).toBe(true);
     expect(list.some((i) => /Regione Lombardia/.test(i.titolo))).toBe(false);
+    expect(list.some((i) => /inventato/.test(i.titolo))).toBe(false);
 
     const napoli = await seedQuote(org.userId, { province: "NA" });
     const campania = (await api(`/api/public/quotes/${await publicRef(napoli)}/incentives`)).body.incentives as { level: string }[];

@@ -1,5 +1,5 @@
 import type { IncentiveCatalogItem, QuoteIncentivesData } from "@workspace/db";
-import { placeMatches } from "./matching.js";
+import { mostrabileAlCliente, placeMatches } from "./matching.js";
 
 // ── Calcolatore incentivi v1 (widget "Verifica incentivi ora") ───────────────
 // Logica presa 1:1 da `POST /api/public/quotes/:id/incentives` di v1 e resa
@@ -120,7 +120,7 @@ export function calcolaIncentiviPreventivo(input: IncentiveCalcInput): Incentive
   if (regione || comuneDalCap) {
     // Il comune (dal CAP) è più specifico della regione: se c'è un bando comunale
     // vince quello, altrimenti il primo regionale/comunale della regione.
-    const aperti = input.catalog.filter((inc) => inc.stato !== "closed" && (inc.level === "regionale" || inc.level === "comunale"));
+    const aperti = input.catalog.filter((inc) => inc.level !== "statale" && mostrabileAlCliente(inc));
     const matchReg =
       (comuneDalCap ? aperti.find((inc) => inc.level === "comunale" && placeMatches(inc.comune, comuneDalCap)) : undefined) ??
       (regione ? aperti.find((inc) => placeMatches(inc.regione, regione)) : undefined);
@@ -171,12 +171,26 @@ export function calcolaIncentiviPreventivo(input: IncentiveCalcInput): Incentive
   };
 }
 
+/**
+ * WIDGET-1: i preventivi salvati prima del 16/12/2026 possono portare un bando
+ * locale mai verificato. Lo toglie e rimette il suo importo nell'esborso; se
+ * l'importo non si ricava, l'esborso non si può correggere e si toglie anche quello.
+ */
+export function senzaBandoNonVerificato(d: QuoteIncentivesData): QuoteIncentivesData {
+  const bando = d.bandoRegionaleApplicato;
+  if (d.bandoRegionaleHumanVerified === true || !bando || /^Nessun/.test(bando)) return d;
+  const { bandoRegionaleApplicato: _bando, contributoRegionaleStimato, ...resto } = d;
+  const nelTesto = /\(~€\s*([\d.]+)\)\s*$/.exec(bando)?.[1]?.replace(/\./g, "");
+  const importo = Number(contributoRegionaleStimato) || Number(nelTesto) || 0;
+  const corretto = (v: number | undefined) => (v === undefined || !importo ? undefined : v + importo);
+  return { ...resto, esborsoImmediatoStimato: corretto(d.esborsoImmediatoStimato), costoNettoStimato: corretto(d.costoNettoStimato) };
+}
+
 /** Riepilogo testuale per le email (impresa e cliente), come in v1. */
 export function riepilogoIncentivi(r: IncentiveCalcResult, opts: { perImpresa: boolean }): string {
-  const bando = r.importoBandoRegionale > 0 ? `${r.bandoRegionaleApplicato} (~€${fmt(r.importoBandoRegionale)})` : "Nessuno a sportello";
   const righe = [
     `• Bonus Statale Compatibile: ${r.bonusStataleApplicato} (~€${fmt(r.importoBonusStatale)}, detrazione IRPEF in 10 quote annuali da ~€${fmt(r.detrazioneFiscaleAnnua)})`,
-    `• Bando Regionale/Comunale: ${bando}`,
+    ...(r.importoBandoRegionale > 0 ? [`• Bando Regionale/Comunale: ${r.bandoRegionaleApplicato} (~€${fmt(r.importoBandoRegionale)})`] : []),
     `• Risparmio IVA 10%: ~€${fmt(r.scontoIvaStimato)}`,
   ];
   const d = r.incentivesData;

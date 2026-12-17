@@ -38,6 +38,12 @@ describe("host canonico", () => {
     expect(init).toContain(String.raw`replace(/^https?:\/\/www\.prevai\.it(?=\/|$)/i,"${MARKET.siteUrl}")`);
   });
 
+  test("il widget non contiene bandi locali scritti a mano (WIDGET-1)", () => {
+    // Aveva nel codice bandi regionali inventati e ne sottraeva l'importo dal costo stimato.
+    const js = readFileSync(WIDGET_JS, "utf8");
+    expect(js.match(/\bband[oi]\b|fondo perduto|bandoRegionale/gi)).toBeNull();
+  });
+
   test("i vecchi URL /seo/* di v1 portano a /preventivi/*, prima della barra finale", () => {
     const cfg = JSON.parse(readFileSync(VERCEL_JSON, "utf8")) as { redirects?: Redirect[] };
     const redirects = cfg.redirects ?? [];

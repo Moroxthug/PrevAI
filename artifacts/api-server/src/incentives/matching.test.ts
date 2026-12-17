@@ -55,11 +55,12 @@ test("incentives/matching: regione/comune tolleranti", () => {
 
 test("incentives/matching: filtro per preventivo", () => {
   const statale = item({ id: "statale", codice: "BONUS_CASA_50" });
-  const lombardia = item({ id: "lombardia", level: "regionale", regione: "Lombardia", categoriaIntervento: "efficienza_energetica" });
-  const piemonte = item({ id: "piemonte", level: "regionale", regione: "Piemonte", categoriaIntervento: "efficienza_energetica" });
-  const milano = item({ id: "milano", level: "comunale", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti" });
+  const lombardia = item({ id: "lombardia", level: "regionale", regione: "Lombardia", categoriaIntervento: "efficienza_energetica", humanVerified: true });
+  const piemonte = item({ id: "piemonte", level: "regionale", regione: "Piemonte", categoriaIntervento: "efficienza_energetica", humanVerified: true });
+  const milano = item({ id: "milano", level: "comunale", regione: "Lombardia", comune: "Milano", categoriaIntervento: "tutti", humanVerified: true });
+  const nonVerificato = item({ id: "non-verificato", level: "regionale", regione: "Lombardia", categoriaIntervento: "tutti" });
   const chiuso = item({ id: "chiuso", stato: "closed" });
-  const catalog = [statale, lombardia, piemonte, milano, chiuso];
+  const catalog = [statale, lombardia, piemonte, milano, chiuso, nonVerificato]; // il non verificato non esce mai
 
   // Cantiere a Milano, lavori energetici: statale + regionale Lombardia + comunale Milano; mai Piemonte né chiusi.
   const ids = (r: IncentiveCatalogItem[]) => r.map((x) => x.id).sort();

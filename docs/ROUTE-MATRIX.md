@@ -443,7 +443,7 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 39 | GET | `/api/public/incentives` | none | — | publicIncentivesLimiter | none | — | n/a | — | — | — |
-| 74 | POST | `/api/public/quotes/:quoteId/incentives` | none | — | calcLimiter | manual | — | n/a | — | db-lookup | — |
+| 75 | POST | `/api/public/quotes/:quoteId/incentives` | none | — | calcLimiter | manual | — | n/a | — | db-lookup | — |
 
 ## artifacts/api-server/src/routes/inventory.ts
 

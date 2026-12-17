@@ -10,6 +10,7 @@ import { quotesTable, businessProfilesTable, normalizeProvince, readQuoteClientD
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { quoteLanguageFor, quoteTaxLinesFor, qt, fmtMoney, fmtQuoteDate, fmtRate, fmtQty } from "./i18n.js";
 import { pianoPagante } from "@workspace/config";
+import { senzaBandoNonVerificato } from "../incentives/calc.js";
 
 const objectStorage = new ObjectStorageService();
 
@@ -86,12 +87,13 @@ async function fetchLogoDataUri(logoUrl: string | null | undefined, userId: stri
 // etichette v1 contengono già l'importo ("… (~€5689)"); la colonna a destra
 // riporta solo i numeri salvati come tali.
 function incentivesBox(clientData: QuoteClientData, totale: number): Content[] {
-  const d = clientData.incentivesData;
+  const d = clientData.incentivesData && senzaBandoNonVerificato(clientData.incentivesData);
   if (!d || (!d.bonusStataleApplicato && !d.bandoRegionaleApplicato)) return [];
   const detrazione = Number(d.detrazioneFiscaleDecennale ?? (d.detrazioneAnnuaStimata ?? 0) * 10) || 0;
   const bandoLocale = Number(d.contributoRegionaleStimato ?? 0) || 0;
   const scontoIva = Number(d.scontoIvaStimato ?? 0) || 0;
-  const esborso = Number(d.esborsoImmediatoStimato ?? d.costoNettoStimato ?? totale) || totale;
+  // Con un bando tolto di cui non si sa l'importo restano solo lavori meno IVA.
+  const esborso = Number(d.esborsoImmediatoStimato ?? d.costoNettoStimato ?? Math.max(0, totale - scontoIva)) || totale;
   const hasBando = !!d.bandoRegionaleApplicato && !/^Nessun/.test(d.bandoRegionaleApplicato);
   const rows: Content[][] = [];
   if (d.bonusStataleApplicato) rows.push([{ text: `Detrazione statale: ${d.bonusStataleApplicato}`, fontSize: 8 }, { text: detrazione ? `- ${fmtMoney(detrazione)} in 10 anni` : "", fontSize: 8, alignment: "right" as const }]);

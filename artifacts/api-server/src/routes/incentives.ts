@@ -5,7 +5,7 @@ import { logger } from "../lib/logger.js";
 import { ipRateLimiter } from "../lib/rateLimit.js";
 import { sendWidgetLeadNotification, sendWidgetClientConfirmationEmail } from "../lib/email.js";
 import { ensureDefaultIncentives } from "../incentives/seed.js";
-import { categoryMatches, placeMatches } from "../incentives/matching.js";
+import { categoryMatches, mostrabileAlCliente, placeMatches } from "../incentives/matching.js";
 import { calcolaIncentiviPreventivo, riepilogoIncentivi } from "../incentives/calc.js";
 
 // ── Incentivi e bandi: endpoint del widget v1 (V2-4) ─────────────────────────
@@ -51,6 +51,7 @@ router.get("/public/incentives", publicIncentivesLimiter, async (req, res) => {
       .orderBy(desc(incentivesCatalogTable.level), incentivesCatalogTable.titolo);
 
     const filtered = allIncentives
+      .filter(mostrabileAlCliente)
       .filter((inc) => {
         if (inc.level === "statale") return true;
         if (inc.level === "regionale") return !regioneParam || placeMatches(inc.regione, regioneParam);

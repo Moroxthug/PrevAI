@@ -60,6 +60,15 @@ export function placeMatches(a: string | null | undefined, b: string | null | un
   return x === y || x.includes(y) || y.includes(x);
 }
 
+/**
+ * WIDGET-1: un bando regionale o comunale arriva a un cliente solo dopo che una
+ * persona l'ha controllato sulla fonte ufficiale ("Verificato a mano" nell'admin).
+ * Quelli del catalogo di default hanno importi e scadenze segnaposto.
+ */
+export function mostrabileAlCliente(item: Pick<IncentiveCatalogItem, "level" | "stato" | "humanVerified">): boolean {
+  return item.stato !== "closed" && (item.level === "statale" || item.humanVerified);
+}
+
 export interface IncentiveMatchCriteria {
   regione: string | null;
   comune?: string | null;
@@ -80,7 +89,7 @@ export function matchIncentivesForQuote(
   const categories = criteria.categories.length ? criteria.categories : ["ristrutturazione"];
 
   return catalog.filter((item) => {
-    if (item.stato === "closed") return false;
+    if (!mostrabileAlCliente(item)) return false;
 
     if (item.level === "regionale") {
       if (!criteria.regione || !placeMatches(item.regione, criteria.regione)) return false;

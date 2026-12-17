@@ -2009,6 +2009,9 @@ export default function AdminPage() {
                             {!row.isVerifiedByAi && (
                               <span className="ml-1.5 px-2 py-0.5 rounded-full font-bold bg-red-50 text-red-600 border border-red-100">Verifica AI fallita</span>
                             )}
+                            {row.level !== "statale" && !row.humanVerified && (
+                              <p className="mt-1 text-slate-400">Nascosto ai clienti finché non lo verifichi</p>
+                            )}
                           </td>
                           <td className="px-4 py-3.5 text-right space-x-2">
                             <button onClick={() => startEditIncentive(row)} className="text-navy-600 hover:underline font-semibold">Modifica</button>
