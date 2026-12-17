@@ -99,7 +99,7 @@ router.post("/public/quotes/:quoteId/incentives", calcLimiter, async (req, res) 
     const catalog = await db.select().from(incentivesCatalogTable).where(ne(incentivesCatalogTable.stato, "closed"));
 
     const result = calcolaIncentiviPreventivo({
-      totaleLavori: Number(body.totalePreventivo) || Number(quote.totale) || 0,
+      totaleLavori: Number(body.totalePreventivo) || Number(quote.subtotale) || 0, // IVA esclusa
       tipoImmobile: str("tipoImmobile"),
       obiettivoLavori: str("obiettivoLavori"),
       fasciaIsee: str("fasciaIsee"),

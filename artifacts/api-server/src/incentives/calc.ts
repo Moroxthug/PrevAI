@@ -4,8 +4,14 @@ import { mostrabileAlCliente, placeMatches } from "./matching.js";
 // ── Calcolatore incentivi v1 (widget "Verifica incentivi ora") ───────────────
 // Logica presa 1:1 da `POST /api/public/quotes/:id/incentives` di v1 e resa
 // funzione pura: stesse regole, stessi campi in uscita (sono quelli salvati in
-// `quotes.client_data.incentivesData` e stampati nel PDF). Le aliquote sono
-// indicative e vanno confermate con il commercialista in A-0 (regole 2026).
+// `quotes.client_data.incentivesData` e stampati nel PDF).
+//
+// Aliquote controllate il 17/12/2026 sulle schede dell'Agenzia delle Entrate
+// (legge di bilancio 2026, n. 199/2025): ristrutturazione ed ecobonus 50 %
+// sulla prima casa del proprietario, 36 % negli altri casi, su 96.000 € di
+// spesa; dal 2027 36 % e 30 %. Il bonus barriere del 75 % è finito il
+// 31/12/2025: quei lavori rientrano nella ristrutturazione. `totaleLavori` è
+// IVA esclusa; la detrazione si calcola sulla spesa IVA compresa.
 
 type TipoImmobile = "prima_casa" | "seconda_casa" | "condominio" | "ufficio" | string;
 type ObiettivoLavori = "ristrutturazione" | "efficienza" | "efficienza_energetica" | "barriere" | "barriere_architettoniche" | string;
@@ -18,6 +24,8 @@ export interface IncentiveCalcInput {
   fasciaIsee?: FasciaIsee;
   regione?: string;
   cap?: string;
+  /** Anno della spesa (aliquote); di default quello in corso. */
+  anno?: number;
   /** Catalogo già filtrato sui bandi non chiusi. */
   catalog: IncentiveCatalogItem[];
 }
@@ -38,8 +46,13 @@ export interface IncentiveCalcResult {
   incentivesData: QuoteIncentivesData;
 }
 
-/** Massimale standard della detrazione statale (48.000 € = 50 % di 96.000 €). */
-const MASSIMALE_DETRAZIONE_STATALE = 48_000;
+/** Spesa massima per abitazione su cui si calcola la detrazione. */
+const MASSIMALE_SPESA_DETRAZIONE = 96_000;
+
+/** Aliquote della detrazione per l'anno della spesa (legge di bilancio 2026). */
+export function aliquoteDetrazione(anno: number): { primaCasa: number; altri: number } {
+  return anno <= 2026 ? { primaCasa: 0.5, altri: 0.36 } : { primaCasa: 0.36, altri: 0.3 };
+}
 
 /** Prefissi CAP dei capoluoghi con bandi comunali nel catalogo di default. */
 const CAP_PREFIX_COMUNE: [string, string][] = [
@@ -69,44 +82,28 @@ export function calcolaIncentiviPreventivo(input: IncentiveCalcInput): Incentive
   const cap = (input.cap ?? "").trim();
   const totaleLavori = Math.max(0, Number(input.totaleLavori) || 0);
 
-  // 1. IVA agevolata 10 % (residenziale) contro il 22 % ordinario: risparmio ~10 % dell'imponibile
-  const isResidenziale = tipoImmobile === "prima_casa" || tipoImmobile === "seconda_casa" || tipoImmobile === "condominio";
-  const scontoIvaStimato = isResidenziale ? Math.round(totaleLavori * 0.10) : 0;
-
-  // 2. Bonus statale compatibile. La detrazione IRPEF (ristrutturazione /
-  // ecobonus) è riservata alle persone fisiche su immobili abitativi: un
-  // ufficio non rientra; sulla seconda casa l'aliquota è ridotta. Il bonus
-  // barriere architettoniche non è limitato alla prima casa.
+  // 1. IVA agevolata 10 % sulle abitazioni invece del 22 %.
   const isUfficio = tipoImmobile === "ufficio";
-  const isSecondaCasa = tipoImmobile === "seconda_casa";
+  const ivaPercentuale = isUfficio ? 0.22 : 0.10;
+  const scontoIvaStimato = isUfficio ? 0 : Math.round(totaleLavori * 0.12);
+  const spesaConIva = Math.round(totaleLavori * (1 + ivaPercentuale));
 
-  let bonusStataleApplicato = "Bonus Ristrutturazione Edilizia 50% (Detrazione 10 anni)";
-  let bonusStataleCodice = "BONUS_CASA_50";
-  let percentualeBonusStatale = 0.50;
-  let percentualeSecondaCasa = 0.36;
-
-  if (obiettivoLavori === "efficienza" || obiettivoLavori === "efficienza_energetica") {
-    bonusStataleApplicato = "Ecobonus 65% / Conto Termico GSE (Incentivo Diretto)";
-    bonusStataleCodice = "ECOBONUS_65";
-    percentualeBonusStatale = 0.65;
-    percentualeSecondaCasa = 0.50;
-  } else if (obiettivoLavori === "barriere" || obiettivoLavori === "barriere_architettoniche") {
-    bonusStataleApplicato = "Bonus Abbattimento Barriere Architettoniche 75%";
-    bonusStataleCodice = "BARRIERE_75";
-    percentualeBonusStatale = 0.75;
-    percentualeSecondaCasa = 0.75;
-  }
-
-  const bonusBarriere = bonusStataleCodice === "BARRIERE_75";
-  if (isUfficio && !bonusBarriere) {
-    bonusStataleApplicato = `${bonusStataleApplicato} — non applicabile: detrazione riservata a immobili ad uso abitativo`;
-    percentualeBonusStatale = 0;
-  } else if (isSecondaCasa && !bonusBarriere) {
-    percentualeBonusStatale = percentualeSecondaCasa;
-    bonusStataleApplicato = `${bonusStataleApplicato} — aliquota ridotta ${Math.round(percentualeSecondaCasa * 100)}% per seconda casa`;
-  }
-
-  const importoBonusStatale = Math.min(MASSIMALE_DETRAZIONE_STATALE, Math.round(totaleLavori * percentualeBonusStatale));
+  // 2. Detrazione statale in 10 anni (vedi l'intestazione).
+  const isEfficienza = obiettivoLavori === "efficienza" || obiettivoLavori === "efficienza_energetica";
+  const { primaCasa, altri } = aliquoteDetrazione(input.anno ?? new Date().getFullYear());
+  // Ristrutturazione e barriere valgono solo per le abitazioni; l'ecobonus per ogni edificio.
+  // "Condominio" non dice se è la prima casa: si usa l'aliquota più bassa.
+  const percentualeBonusStatale = tipoImmobile === "prima_casa" ? primaCasa : isUfficio && !isEfficienza ? 0 : altri;
+  const bonusStataleCodice = isEfficienza ? "ECOBONUS_65" : "BONUS_CASA_50"; // codici storici del catalogo
+  const nomeBonus = isEfficienza ? "Ecobonus" : "Bonus ristrutturazione";
+  const pct = Math.round(percentualeBonusStatale * 100);
+  const bonusStataleApplicato =
+    percentualeBonusStatale === 0
+      ? `${nomeBonus} — non applicabile: detrazione riservata alle abitazioni`
+      : tipoImmobile === "prima_casa"
+        ? `${nomeBonus} ${pct}% sulla prima casa del proprietario (Detrazione 10 anni; ${Math.round(altri * 100)}% per inquilini e familiari)`
+        : `${nomeBonus} ${pct}% (Detrazione 10 anni)`;
+  const importoBonusStatale = Math.min(Math.round(MASSIMALE_SPESA_DETRAZIONE * percentualeBonusStatale), Math.round(spesaConIva * percentualeBonusStatale));
 
   const bonusStataleRecord = input.catalog.find((inc) => inc.codice === bonusStataleCodice);
   const bonusStataleHumanVerified = bonusStataleRecord?.humanVerified ?? false;
@@ -132,10 +129,10 @@ export function calcolaIncentiviPreventivo(input: IncentiveCalcInput): Incentive
     }
   }
 
-  // Esborso immediato: solo ciò che riduce davvero il pagamento in fase di
-  // lavori (fondo perduto e IVA agevolata). Le detrazioni si recuperano in 10
-  // anni di dichiarazione dei redditi e NON vanno sottratte come sconto cassa.
-  const esborsoImmediatoStimato = Math.max(0, Math.round(totaleLavori - importoBandoRegionale - scontoIvaStimato));
+  // Esborso immediato: la spesa IVA compresa, meno l'eventuale contributo a fondo
+  // perduto. Le detrazioni si recuperano in 10 anni di dichiarazione dei redditi
+  // e NON vanno sottratte come sconto cassa.
+  const esborsoImmediatoStimato = Math.max(0, spesaConIva - importoBandoRegionale);
   const detrazioneFiscaleAnnua = Math.round(importoBonusStatale / 10);
 
   const incentivesData: QuoteIncentivesData = {
@@ -191,7 +188,7 @@ export function riepilogoIncentivi(r: IncentiveCalcResult, opts: { perImpresa: b
   const righe = [
     `• Bonus Statale Compatibile: ${r.bonusStataleApplicato} (~€${fmt(r.importoBonusStatale)}, detrazione IRPEF in 10 quote annuali da ~€${fmt(r.detrazioneFiscaleAnnua)})`,
     ...(r.importoBandoRegionale > 0 ? [`• Bando Regionale/Comunale: ${r.bandoRegionaleApplicato} (~€${fmt(r.importoBandoRegionale)})`] : []),
-    `• Risparmio IVA 10%: ~€${fmt(r.scontoIvaStimato)}`,
+    ...(r.scontoIvaStimato > 0 ? [`• IVA agevolata 10% invece del 22%: risparmio ~€${fmt(r.scontoIvaStimato)}`] : []),
   ];
   const d = r.incentivesData;
   if (opts.perImpresa) {
@@ -199,12 +196,12 @@ export function riepilogoIncentivi(r: IncentiveCalcResult, opts: { perImpresa: b
       "🏛️ STIMA PRELIMINARE AGEVOLAZIONI (da confermare in sede di sopralluogo tecnico e fiscale):",
       `• Immobile: ${d.tipoImmobile} | Obiettivo: ${d.obiettivoLavori} | ISEE: ${d.fasciaIsee}`,
       ...righe,
-      `👉 ESBORSO IMMEDIATO STIMATO (esclusa detrazione, recuperata in 10 anni): ~€${fmt(r.esborsoImmediatoStimato)}`,
+      `👉 ESBORSO IMMEDIATO STIMATO (IVA inclusa; la detrazione si recupera in 10 anni): ~€${fmt(r.esborsoImmediatoStimato)}`,
     ].join("\n");
   }
   return [
     `Immobile: ${d.tipoImmobile} | Obiettivo: ${d.obiettivoLavori}`,
     ...righe,
-    `• Esborso immediato stimato (esclusa detrazione, recuperata in 10 anni): ~€${fmt(r.esborsoImmediatoStimato)}`,
+    `• Esborso immediato stimato (IVA inclusa; la detrazione si recupera in 10 anni): ~€${fmt(r.esborsoImmediatoStimato)}`,
   ].join("\n");
 }

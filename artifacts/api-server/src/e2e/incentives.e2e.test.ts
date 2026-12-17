@@ -12,6 +12,7 @@ import { inArray, eq } from "drizzle-orm";
 import "../automations/index.js";
 import { startServer, stopServer, createOrg, seedQuote, cleanupAll, api, daysAgo, publicRef } from "./harness.js";
 import { sentEmails } from "./mailbox.js";
+import { aliquoteDetrazione } from "../incentives/calc.js";
 
 // I bandi veri scadono e il cron li chiude: le prove sul territorio usano bandi propri, senza scadenza. Uno non è verificato a mano: non deve uscire mai (WIDGET-1).
 const CODICI_E2E = ["E2E_MILANO", "E2E_LOMBARDIA_EFF", "E2E_NON_VERIFICATO", "E2E_SCADUTO"];
@@ -40,7 +41,8 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
     expect(all.status, JSON.stringify(all.body)).toBe(200);
     expect(all.body.success).toBe(true);
     const codici = all.body.incentives.map((i: { codice: string }) => i.codice);
-    expect(codici).toEqual(expect.arrayContaining(["BONUS_CASA_50", "ECOBONUS_65", "BARRIERE_75", "CONTO_TERMICO_30"]));
+    expect(codici).toEqual(expect.arrayContaining(["BONUS_CASA_50", "ECOBONUS_65", "CONTO_TERMICO_30"]));
+    expect(codici).not.toContain("BARRIERE_75"); // finito il 31/12/2025 (migrazione 0036)
     for (const inc of all.body.incentives) {
       expect(["statale", "regionale", "comunale"]).toContain(inc.level);
       expect(inc).not.toHaveProperty("province");
@@ -86,20 +88,21 @@ describe("incentivi v1: catalogo, widget, pagina pubblica, cron", () => {
       success: true,
       quoteId: quote.id,
       totaleLavori: 10000,
-      scontoIvaStimato: 1000,
-      detrazioneFiscaleDecennale: 5000,
-      detrazioneFiscaleAnnua: 500,
+      scontoIvaStimato: 1200, // IVA al 10 invece del 22 su 10.000
+      // Sulla spesa IVA compresa (11.000), con l'aliquota dell'anno: 50 % nel 2026, 36 % dal 2027.
+      detrazioneFiscaleDecennale: 11000 * aliquoteDetrazione(new Date().getFullYear()).primaCasa,
+      detrazioneFiscaleAnnua: 1100 * aliquoteDetrazione(new Date().getFullYear()).primaCasa,
       bonusStataleHumanVerified: false,
     });
-    expect(res.body.bonusStataleApplicato).toMatch(/^Bonus Ristrutturazione Edilizia 50%/);
+    expect(res.body.bonusStataleApplicato).toMatch(/^Bonus ristrutturazione \d+% sulla prima casa/);
     // CAP di Milano + ISEE basso → bando comunale di Milano maggiorato del 25 % (3000 → 3750)
     expect(res.body.bandoRegionaleApplicato).toMatch(/Comune di Milano/);
-    expect(res.body.esborsoImmediatoStimato).toBe(10000 - 3750 - 1000);
+    expect(res.body.esborsoImmediatoStimato).toBe(11000 - 3750); // la detrazione non si sottrae
 
     const [row] = await db.select().from(quotesTable).where(eq(quotesTable.id, quote.id));
     const cd = row!.clientData as QuoteClientData;
     expect(cd.nome).toBe("Giulia Cliente"); // il resto del blocco cliente non viene toccato
-    expect(cd.incentivesData).toMatchObject({ tipoImmobile: "prima_casa", regione: "Lombardia", cap: "20100", scontoIvaStimato: 1000, esborsoImmediatoStimato: 5250 });
+    expect(cd.incentivesData).toMatchObject({ tipoImmobile: "prima_casa", regione: "Lombardia", cap: "20100", scontoIvaStimato: 1200, esborsoImmediatoStimato: 7250 });
     expect(Object.keys(cd.incentivesData!)).toEqual(expect.arrayContaining(["bonusStataleApplicato", "bandoRegionaleApplicato", "detrazioneFiscaleDecennale", "detrazioneFiscaleAnnua"]));
 
     // Due email: all'impresa (riepilogo con esborso) e al cliente
