@@ -1467,6 +1467,10 @@ components:
           type: string
         userId:
           type: string
+        jobCity:
+          type: string
+          nullable: true
+          description: DATI-1. Comune where the work is done, only when the company stated it.
         clientData:
           $ref: "#/components/schemas/QuoteClientData"
         descrizioneGenerale:
@@ -1756,6 +1760,12 @@ components:
         targetTotalEur:
           type: number
           description: Optional target total (IVA inclusa) in euros. When provided, unit prices are scaled proportionally to hit this total.
+        jobCity:
+          type: string
+          description: DATI-1. Comune where the work is done, when the company states it. Free text.
+        jobProvince:
+          type: string
+          description: DATI-1. Province (sigla) where the work is done. Ignored when jobCity names a provincial capital.
       required:
         - rawInput
 
@@ -2044,6 +2054,10 @@ components:
           type: number
         province:
           description: Province the work is performed in; drives the tax components. Defaults to the client's, then the company's.
+          type: string
+          nullable: true
+        jobCity:
+          description: DATI-1. Comune where the work is done, when the company states it. Free text.
           type: string
           nullable: true
         condizioniPagamento:

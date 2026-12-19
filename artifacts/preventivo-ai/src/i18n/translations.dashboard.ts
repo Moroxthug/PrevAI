@@ -1540,6 +1540,11 @@ export const dashboardTranslations: Record<Lang, Record<string, string>> = {
     "dashboard.new.client.partitaIva": "Partita IVA",
     "dashboard.new.client.remember": "Ricorda questo cliente",
     "dashboard.new.client.cancel": "Annulla",
+    // DATI-1 (riga 89): dove si fa il lavoro
+    "dashboard.new.place.label": "Dove si fa il lavoro?",
+    "dashboard.new.place.sub": "Facoltativo. Se è vuoto vale l’indirizzo del cliente, poi la tua sede.",
+    "dashboard.new.place.city": "Comune",
+    "dashboard.new.place.cityPlaceholder": "es. Monza",
 
     "dashboard.new.layoutLabel": "Impaginazione del preventivo",
     "dashboard.new.options": "Opzioni",

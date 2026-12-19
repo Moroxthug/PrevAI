@@ -11,6 +11,7 @@ import { getTrialStatus, PLANS } from "../routes/payments.js";
 import { sendQuotePdfEmail } from "../lib/email.js";
 import { QUOTE_FOLLOWUP_CADENCE_DAYS } from "../lib/quoteMessaging.js";
 import { linkQuoteToClient } from "../lib/clients.js";
+import { recordQuotePrices } from "./priceCapture.js";
 
 type QuoteRow = typeof quotesTable.$inferSelect;
 type Profile = typeof businessProfilesTable.$inferSelect;
@@ -139,6 +140,8 @@ export async function sendQuoteByEmail(params: { userId: string; quoteId: string
       .where(eq(quotesTable.id, quote.id));
     if (clientData !== existingClient) await linkQuoteToClient({ ...quote, clientData }, profile?.province ?? null, { applyDefaultTerms: false });
   }
+  // DATI-1: il preventivo è arrivato al cliente; da qui i prezzi delle voci contano.
+  await recordQuotePrices(quote.id);
   return { quote };
 }
 

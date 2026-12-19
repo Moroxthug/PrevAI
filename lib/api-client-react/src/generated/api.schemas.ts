@@ -180,6 +180,11 @@ export const QuoteTemplateId = {
 export interface Quote {
   id: string;
   userId: string;
+  /**
+     * DATI-1. Comune where the work is done, only when the company stated it.
+     * @nullable
+     */
+  jobCity?: string | null;
   clientData: QuoteClientData;
   descrizioneGenerale: string;
   items: QuoteItem[];
@@ -360,6 +365,10 @@ export interface CreateQuoteBody {
   templateId?: CreateQuoteBodyTemplateId;
   /** Optional target total (IVA inclusa) in euros. When provided, unit prices are scaled proportionally to hit this total. */
   targetTotalEur?: number;
+  /** DATI-1. Comune where the work is done, when the company states it. Free text. */
+  jobCity?: string;
+  /** DATI-1. Province (sigla) where the work is done. Ignored when jobCity names a provincial capital. */
+  jobProvince?: string;
 }
 
 export type UpdateQuoteBodyStatus = typeof UpdateQuoteBodyStatus[keyof typeof UpdateQuoteBodyStatus];
@@ -579,6 +588,11 @@ export interface CreateManualQuoteBody {
      * @nullable
      */
   province?: string | null;
+  /**
+     * DATI-1. Comune where the work is done, when the company states it. Free text.
+     * @nullable
+     */
+  jobCity?: string | null;
   condizioniPagamento?: string[];
   note?: string;
 }

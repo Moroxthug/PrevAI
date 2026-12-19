@@ -157,7 +157,7 @@ describe("Phase 65 — integrations", () => {
       const t1 = await api("/api/cron/tick", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
       expect(t1.status, JSON.stringify(t1.body)).toBe(200);
       expect(t1.body.ok).toBe(true);
-      for (const key of ["automations", "contracts", "invoices", "leads", "reviewRequests", "incentives", "priceTrends", "quoteFollowups", "usage", "tookMs"]) {
+      for (const key of ["automations", "contracts", "invoices", "leads", "reviewRequests", "incentives", "priceTrends", "quoteFollowups", "usage", "priceObservations", "tookMs"]) {
         expect(t1.body, `tick response has ${key}`).toHaveProperty(key);
       }
       expect(t1.body.invoices.overdue).toBeGreaterThanOrEqual(1);

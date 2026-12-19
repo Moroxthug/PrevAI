@@ -116,6 +116,8 @@ export const quotesTable = pgTable("quotes", {
   clientId: uuid("client_id").references(() => clientsTable.id, { onDelete: "set null" }),
   /** Province the work is performed in (drives tax + contract template). */
   province: text("province"),
+  /** DATI-1: il comune dove si fa il lavoro, solo quando l'impresa lo scrive («Dove si fa il lavoro?»). Vuoto = non detto: il luogo si ricava dal cliente o dalla sede. */
+  jobCity: text("job_city"),
   /** Structured payment schedule; null means "derive from condizioniPagamento". */
   paymentSchedule: jsonb("payment_schedule").$type<PaymentSchedule | null>(),
   clientData: jsonb("client_data").$type<QuoteClientData>().notNull().default({ nome: "", indirizzo: "" }),

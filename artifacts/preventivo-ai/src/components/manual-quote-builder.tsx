@@ -68,6 +68,8 @@ interface ManualQuoteBuilderProps {
     logoUrl?: string | null;
     province?: string | null;
   };
+  /** DATI-1: dove si fa il lavoro, se l’impresa l’ha scritto (campi vuoti = non detto). */
+  jobPlace?: { city: string; province: string };
 }
 
 function uid() {
@@ -163,7 +165,7 @@ function AISuggestButton({
   );
 }
 
-export default function ManualQuoteBuilder({ clientData, profileData }: ManualQuoteBuilderProps) {
+export default function ManualQuoteBuilder({ clientData, profileData, jobPlace }: ManualQuoteBuilderProps) {
   const { t, lang } = useLanguage();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -286,7 +288,8 @@ export default function ManualQuoteBuilder({ clientData, profileData }: ManualQu
       titoloPreventivoRiga2: titoloRiga2 || undefined,
       descrizioneGenerale: descrizione || undefined,
       ivaPercentuale,
-      province: clientData?.province || profileData?.province || undefined,
+      province: jobPlace?.province || clientData?.province || profileData?.province || undefined,
+      jobCity: jobPlace?.city || undefined,
       condizioniPagamento: condizioni,
       note: note || undefined,
     };

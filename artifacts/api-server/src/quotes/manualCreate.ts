@@ -23,6 +23,8 @@ export type ManualQuoteInput = {
   ivaPercentuale?: number;
   /** Provincia (sigla) del cantiere. Predefinita: quella del cliente, poi quella dell'impresa. Non incide sull'IVA. */
   province?: string | null;
+  /** DATI-1: il comune dove si fa il lavoro, quando l’impresa lo scrive. Il nome di un capoluogo dice la provincia da solo. */
+  jobCity?: string | null;
   condizioniPagamento?: string[];
   note?: string;
 };
@@ -93,7 +95,8 @@ export async function createManualQuote(userId: string, input: ManualQuoteInput)
   const subtotale = recalcCapitoli.reduce((s, c) => s + c.subtotale, 0);
   // L'IVA non dipende dalla provincia (era la logica canadese): aliquota
   // esplicita se c'è, altrimenti l'ordinaria.
-  const province = normalizeProvince(input.province) ?? normalizeProvince(clientDataInput?.province) ?? normalizeProvince(profile?.province) ?? null;
+  const jobCity = typeof input.jobCity === "string" ? input.jobCity.replace(/\s+/g, " ").trim().slice(0, 80) || null : null;
+  const province = (jobCity ? normalizeProvince(jobCity) : null) ?? normalizeProvince(input.province) ?? normalizeProvince(clientDataInput?.province) ?? normalizeProvince(profile?.province) ?? null;
   const ivaPercentuale = typeof input.ivaPercentuale === "number" && input.ivaPercentuale >= 0 ? input.ivaPercentuale : DEFAULT_TAX_RATE;
   const ivaValore = Math.round(subtotale * (ivaPercentuale / 100) * 100) / 100;
   const totale = Math.round((subtotale + ivaValore) * 100) / 100;
@@ -122,6 +125,7 @@ export async function createManualQuote(userId: string, input: ManualQuoteInput)
         ivaValore: ivaValore.toFixed(2),
         totale: totale.toFixed(2),
         province,
+        jobCity,
         condizioniPagamento: Array.isArray(input.condizioniPagamento) ? input.condizioniPagamento : ["30% di acconto alla firma", "40% a stato avanzamento lavori (SAL)", "30% a saldo a fine lavori"],
         note: input.note ?? "Preventivo valido 30 giorni",
         status: "draft",

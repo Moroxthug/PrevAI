@@ -63,8 +63,16 @@ import { requireAiBudget } from "../lib/aiBudget.js";
 import { extractFromPdf, extractFromDocx, extractFromXlsx } from "../lib/extractDocument.js";
 import { pianoPagante } from "@workspace/config";
 import { avviaProvaSeServe } from "../quotes/trial.js";
+import { saveAiOriginal, copyAiOriginal, renameAiOriginalLines, recordQuotePrices } from "../quotes/priceCapture.js";
 
 const objectStorage = new ObjectStorageService();
+
+/** DATI-1: «Dove si fa il lavoro?». Il comune resta come è scritto; il nome di un capoluogo dice la provincia da solo, altrimenti vale la sigla data. */
+function readJobPlace(body: Record<string, unknown>): { jobCity: string | null; jobProvince: string | null } {
+  const jobCity = typeof body.jobCity === "string" ? body.jobCity.replace(/\s+/g, " ").trim().slice(0, 80) || null : null;
+  const jobProvince = (jobCity ? normalizeProvince(jobCity) : null) ?? normalizeProvince(typeof body.jobProvince === "string" ? body.jobProvince : null);
+  return { jobCity, jobProvince };
+}
 
 const ALLOWED_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const ALLOWED_DOC_MIMES = [
@@ -128,6 +136,8 @@ export function serializeQuote(q: QuoteRow, attachments?: AttachmentRow[], varia
     userId: q.userId,
     clientId: q.clientId ?? null,
     province,
+    /** DATI-1: il comune del lavoro, solo se l'impresa l'ha scritto. */
+    jobCity: q.jobCity ?? null,
     paymentSchedule,
     clientData,
     descrizioneGenerale: q.descrizioneGenerale,
@@ -1022,6 +1032,8 @@ Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
           indirizzo: aiData.cliente?.indirizzo ?? "",
         };
 
+    const { jobCity, jobProvince } = readJobPlace(req.body as Record<string, unknown>);
+
     const [quote] = await db.transaction(async (tx) => {
       // Row lock the user's business profile record to prevent concurrent quote creation
       await tx.execute(sql`SELECT user_id FROM ${businessProfilesTable} WHERE user_id = ${userId} FOR UPDATE`);
@@ -1034,6 +1046,8 @@ Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
           userId,
           rawInput,
           clientData: resolvedClientData,
+          jobCity,
+          ...(jobProvince ? { province: jobProvince } : null),
           companySnapshot: resolvedSnapshot,
           descrizioneGenerale: aiData.descrizione_generale ?? "",
           items: [],
@@ -1059,6 +1073,19 @@ Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
     });
 
     await linkQuoteToClient(quote!, profile?.province);
+
+    // DATI-1: quello che il sistema ha proposto, prima che l'impresa lo tocchi. I prezzi vengono
+    // dall'IA, dal computo caricato (numerato o scritto nel testo) o dalla stima fissa (tabellare).
+    const usedAi = !isStructured && !isTabular && !isNumbered;
+    await saveAiOriginal({
+      quoteId: quote!.id,
+      userId,
+      kind: usedAi ? "ia" : isNumbered && numberedData && numberedData.totalVoci >= 3 ? "documento" : isTabular && tabularData && tabularData.totalVoci >= 5 ? "stima" : "documento",
+      channel: quote!.source ?? "web",
+      model: modelUsed,
+      context: { documents: docFiles.length, images: imageFiles.length, targetTotal: targetTotalEur !== null, catalogItems: usedAi ? relevantCatalogItems.length : 0 },
+      capitoli,
+    });
 
     // Save attachments to object storage + quote_attachments table
     const savedAttachments: typeof quoteAttachmentsTable.$inferInsert[] = [];
@@ -1466,6 +1493,12 @@ router.put("/quotes/:id", requireAuth, requirePermission("quotes", "edit"), asyn
       }
       updates.province = p;
     }
+    // DATI-1: «Dove si fa il lavoro?» si può correggere anche dopo. Il nome di un capoluogo porta la sua provincia.
+    if (rawBody.jobCity !== undefined) {
+      const place = readJobPlace({ jobCity: rawBody.jobCity, jobProvince: rawBody.jobProvince });
+      updates.jobCity = place.jobCity;
+      if (place.jobProvince) updates.province = place.jobProvince;
+    }
     if (rawBody.paymentSchedule !== undefined) {
       if (rawBody.paymentSchedule === null) {
         updates.paymentSchedule = null;
@@ -1612,6 +1645,7 @@ router.post("/quotes/:id/mark-won", requireAuth, requirePermission("quotes", "ed
     if (!updated) { res.status(409).json({ error: "CHANGED", message: "Il preventivo è appena cambiato. Ricaricalo." }); return; }
     await raiseAutomation({ event: "quote.accepted", userId, entityType: "quote", entityId: updated.id, payload: { acceptedByName: updated.acceptedByName, markedByCompany: true } });
     await writeAudit({ userId, actorType: "user", actorId: getActorUserId(res), entityType: "quote", entityId: updated.id, action: "marked_won" });
+    await recordQuotePrices(updated.id);
     res.json(serializeQuote(updated));
   } catch (err) {
     req.log.error({ err }, "Error marking quote won");
@@ -1718,6 +1752,8 @@ router.post("/quotes/:id/generate-pdf", requireAuth, requirePermission("quotes",
         .set({ pdfDownloadedAt: new Date() })
         .where(eq(quotesTable.id, id));
     }
+    // DATI-1: il PDF è uscito; da qui i prezzi delle voci contano.
+    await recordQuotePrices(id);
 
     res.json({ pdfUrl: pdfPath, isDraft: withWatermark });
   } catch (err) {
@@ -1852,6 +1888,7 @@ router.post("/quotes/:id/duplicate", requireAuth, requirePermission("quotes", "e
     });
 
     await linkQuoteToClient(newQuote!, null, { applyDefaultTerms: false });
+    await copyAiOriginal(original.id, newQuote!.id);
 
     res.status(201).json(serializeQuote(newQuote));
   } catch (err) {
@@ -2071,6 +2108,9 @@ Quando usi una voce del listino, applica il prezzo unitario esatto o molto simil
       .where(eq(quotesTable.id, id))
       .returning();
 
+    // DATI-1: la rigenerazione è una proposta nuova; da qui vale questa.
+    await saveAiOriginal({ quoteId: id, userId, kind: "ia", channel: updated!.source ?? "web", model: modelUsed, context: { regenerated: true, catalogItems: catalogItems.length }, capitoli });
+
     res.json(serializeQuote(updated!));
   } catch (err) {
     req.log.error({ err }, "Error regenerating quote");
@@ -2184,6 +2224,9 @@ router.post("/quotes/:id/upgrade-to-capitolato", requireAuth, requirePermission(
       .set({ capitoli: updatedCapitoli, capitolatoPro: true })
       .where(eq(quotesTable.id, id))
       .returning();
+
+    // DATI-1: cambiano solo le descrizioni; l'originale segue i nomi nuovi, i prezzi restano di chi li ha messi.
+    await renameAiOriginalLines(id, capitoli, updatedCapitoli);
 
     res.json(serializeQuote(updated!));
   } catch (err) {

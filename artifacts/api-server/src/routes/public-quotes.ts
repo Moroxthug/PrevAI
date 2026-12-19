@@ -22,6 +22,7 @@ import { noteQuoteViewed } from "../quotes/viewed.js";
 import { resolvePublicQuoteRef } from "../quotes/publicLink.js";
 import { portalLinkForClient } from "../portal/service.js";
 import { createNotification } from "../lib/notifications.js";
+import { saveAiOriginal, recordQuotePrices } from "../quotes/priceCapture.js";
 import { fmtEurCents } from "@workspace/config";
 
 const router = Router();
@@ -528,6 +529,8 @@ Usa queste misure esatte per calcolare matematicamente le quantità.`;
       .returning();
 
     await linkQuoteToClient(quote!, profile.province);
+    // DATI-1: la stima del widget, prima che l’impresa la riveda.
+    await saveAiOriginal({ quoteId: quote!.id, userId, kind: "ia", channel: "widget", model: modelUsed, capitoli });
 
     await recordWidgetLead(userId, quote!, resolvedClientData, `Stima ${fmtEurCents(Math.round(totale * 100))}. Il preventivo in bozza è pronto da rivedere.`);
 
@@ -724,6 +727,7 @@ router.post("/public/quotes/:id/accept", quoteAcceptLimiter, async (req, res) =>
       entityId: updated.id,
       payload: { acceptedByName: trimmedName },
     });
+    await recordQuotePrices(updated.id);
 
     res.json({ success: true, quote: toPublicQuote(updated, variants) });
   } catch (err) {
@@ -776,6 +780,7 @@ router.post("/public/quotes/:id/decline", quoteAcceptLimiter, async (req, res) =
         entityType: "quote",
         entityId: quote.id,
       }).catch(() => undefined);
+      await recordQuotePrices(quote.id);
     }
     res.json({ success: true, quote: toPublicQuote(updated ?? quote, variants) });
   } catch (err) {

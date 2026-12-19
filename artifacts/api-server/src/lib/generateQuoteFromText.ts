@@ -11,6 +11,7 @@ import { stripLocationPlaceholder } from "../quotes/titles.js";
 import { pianoPagante } from "@workspace/config";
 import { buildImportedPricesContext } from "../quotes/quota.js";
 import { avviaProvaSeServe } from "../quotes/trial.js";
+import { saveAiOriginal } from "../quotes/priceCapture.js";
 
 /**
  * Prompt unificato PrevAI v2 (V2-2e).
@@ -659,6 +660,8 @@ export async function saveQuoteToDb({
   });
 
   await linkQuoteToClient(quote);
+  // DATI-1: quello che ha proposto l’IA, prima che l’impresa lo tocchi (WhatsApp, assistente).
+  await saveAiOriginal({ quoteId: quote.id, userId, kind: "ia", channel: source, model: data.modelUsed ?? null, capitoli: data.capitoli });
 
   return quote;
 }

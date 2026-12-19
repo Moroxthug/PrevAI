@@ -28,6 +28,7 @@ import { processActiveCampaigns } from "../campaigns/service.js";
 import { checkResendWebhook } from "../lib/resendWebhookHealth.js";
 import { runRichiesteMaintenance } from "../richieste/maintenance.js";
 import { runRecupero } from "../recupero/invio.js";
+import { runPriceObservationMaintenance } from "../quotes/priceCapture.js";
 
 const router = Router();
 
@@ -109,7 +110,12 @@ router.get("/cron/tick", async (req, res) => {
           req.log.error({ err }, "Recupero failed");
           return "errore";
         });
-    const result = { richieste, recupero, syncPruned, campaigns, resendWebhook, automations, contracts, invoices, leads, reviewRequests, incentives, priceTrends, quoteFollowups, sdi, fiscale, accountDeletions, usage, assistantCosts, aiBudget, rateLimitRowsSwept, scheduleReminders, calendarInbound, calendarPruned, accountExports };
+    // DATI-1: le righe dei prezzi dei preventivi arrivati al cliente che non le hanno o le hanno vecchie. Mai bloccante.
+    const priceObservations = await runPriceObservationMaintenance().catch((err: unknown) => {
+      req.log.error({ err }, "Price observation maintenance failed");
+      return "errore";
+    });
+    const result = { priceObservations, richieste, recupero, syncPruned, campaigns, resendWebhook, automations, contracts, invoices, leads, reviewRequests, incentives, priceTrends, quoteFollowups, sdi, fiscale, accountDeletions, usage, assistantCosts, aiBudget, rateLimitRowsSwept, scheduleReminders, calendarInbound, calendarPruned, accountExports };
     const tookMs = Date.now() - startedAt;
     if (tick) await db.update(cronTicksTable).set({ finishedAt: new Date(), ok: true, result, tookMs }).where(eq(cronTicksTable.id, tick.id));
     await db.delete(cronTicksTable).where(lt(cronTicksTable.startedAt, new Date(Date.now() - 90 * 24 * 3_600_000)));

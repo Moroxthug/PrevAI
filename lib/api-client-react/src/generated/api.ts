@@ -366,6 +366,12 @@ if(createQuoteBody.templateId !== undefined) {
 if(createQuoteBody.targetTotalEur !== undefined) {
  formData.append(`targetTotalEur`, createQuoteBody.targetTotalEur.toString())
  }
+if(createQuoteBody.jobCity !== undefined) {
+ formData.append(`jobCity`, createQuoteBody.jobCity);
+ }
+if(createQuoteBody.jobProvince !== undefined) {
+ formData.append(`jobProvince`, createQuoteBody.jobProvince);
+ }
 
   return customFetch<Quote>(getCreateQuoteUrl(),
   {

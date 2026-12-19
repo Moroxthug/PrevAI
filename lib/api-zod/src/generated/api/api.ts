@@ -87,12 +87,15 @@ export const CreateQuoteBody = zod.object({
   "companySnapshot": zod.string().optional().describe('JSON-encoded QuoteCompanySnapshot object'),
   "images": zod.array(zod.instanceof(Blob)).max(createQuoteBodyImagesMax).optional().describe('Up to 3 image files (JPG, PNG, WEBP, HEIC) passed to OpenAI vision'),
   "templateId": zod.enum(['standard', 'arosio', 'mariagrazia']).optional().describe('Template ID for the quote layout (affects both AI generation style and PDF layout)'),
-  "targetTotalEur": zod.number().optional().describe('Optional target total (IVA inclusa) in euros. When provided, unit prices are scaled proportionally to hit this total.')
+  "targetTotalEur": zod.number().optional().describe('Optional target total (IVA inclusa) in euros. When provided, unit prices are scaled proportionally to hit this total.'),
+  "jobCity": zod.string().optional().describe('DATI-1. Comune where the work is done, when the company states it. Free text.'),
+  "jobProvince": zod.string().optional().describe('DATI-1. Province (sigla) where the work is done. Ignored when jobCity names a provincial capital.')
 })
 
 export const CreateQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -246,6 +249,7 @@ export const GetQuoteStatsResponse = zod.object({
   "recentQuotes": zod.array(zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -426,6 +430,7 @@ export const CreateManualQuoteBody = zod.object({
   "descrizioneGenerale": zod.string().optional(),
   "ivaPercentuale": zod.number().optional(),
   "province": zod.string().nullish().describe('Province the work is performed in; drives the tax components. Defaults to the client\'s, then the company\'s.'),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, when the company states it. Free text.'),
   "condizioniPagamento": zod.array(zod.string()).optional(),
   "note": zod.string().optional()
 })
@@ -433,6 +438,7 @@ export const CreateManualQuoteBody = zod.object({
 export const CreateManualQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -593,6 +599,7 @@ export const GetQuoteParams = zod.object({
 export const GetQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -789,6 +796,7 @@ export const UpdateQuoteBody = zod.object({
 export const UpdateQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -946,6 +954,7 @@ export const ArchiveQuoteParams = zod.object({
 export const ArchiveQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -1093,6 +1102,7 @@ export const RestoreQuoteParams = zod.object({
 export const RestoreQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -1270,6 +1280,7 @@ export const DuplicateQuoteParams = zod.object({
 export const DuplicateQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -1638,6 +1649,7 @@ export const RegenerateQuoteBody = zod.object({
 export const RegenerateQuoteResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -1785,6 +1797,7 @@ export const UpgradeToCapitolatoProParams = zod.object({
 export const UpgradeToCapitolatoProResponse = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),
@@ -2564,6 +2577,7 @@ export const ListClientQuotesParams = zod.object({
 export const ListClientQuotesResponseItem = zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "jobCity": zod.string().nullish().describe('DATI-1. Comune where the work is done, only when the company stated it.'),
   "clientData": zod.object({
   "nome": zod.string(),
   "indirizzo": zod.string(),

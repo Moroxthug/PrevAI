@@ -65,3 +65,4 @@ export * from "./campaigns";
 export * from "./attribuzione";
 export * from "./richieste";
 export * from "./recupero";
+export * from "./price-observations";

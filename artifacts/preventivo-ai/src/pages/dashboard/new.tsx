@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { trackAppEvent } from "@/lib/app-beta";
 import { useLocation } from "wouter";
 import { useCreateQuote, useGetBusinessProfile, useGetSubscription } from "@workspace/api-client-react";
-import { Sparkles, ImagePlus, Loader2, X, User, Lock, FileText, FileSpreadsheet, Plus, WifiOff, History } from "lucide-react";
+import { Sparkles, ImagePlus, Loader2, X, User, Lock, FileText, FileSpreadsheet, Plus, WifiOff, History, MapPin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useClientMemory } from "@/hooks/use-client-memory";
@@ -159,6 +159,42 @@ function ClientSelector({
   );
 }
 
+// ─── DATI-1: dove si fa il lavoro (scheda IA e scheda manuale) ───────────────
+// Vuoto resta vuoto: il server ricava il luogo dall'indirizzo del cliente, poi dalla sede,
+// e segna da dove l'ha saputo. Il segnaposto mostra solo cosa varrebbe.
+function JobPlace({ city, province, onCity, onProvince, hintCity, hintProvince, disabled }: {
+  city: string;
+  province: string;
+  onCity: (v: string) => void;
+  onProvince: (v: string) => void;
+  hintCity?: string;
+  hintProvince?: string;
+  disabled?: boolean;
+}) {
+  const { t } = useLanguage();
+  return (
+    // Sta in una .stack, che spazia già con gap: senza questo `.card + .card` raddoppia lo spazio sopra.
+    <section className="card" data-testid="new-quote-place" style={{ marginTop: 0 }}>
+      <div className="card-head">
+        <div>
+          <h2 className="flex items-center gap-2"><MapPin className="h-4 w-4" style={{ color: "var(--faint)" }} /> {t("dashboard.new.place.label")}</h2>
+          <p className="sub">{t("dashboard.new.place.sub")}</p>
+        </div>
+      </div>
+      <div className="form-grid tight" style={{ gridTemplateColumns: "minmax(0, 1fr) 92px" }}>
+        <div className="field">
+          <label htmlFor="new-quote-job-city">{t("dashboard.new.place.city")}</label>
+          <input id="new-quote-job-city" value={city} onChange={e => onCity(e.target.value)} placeholder={hintCity || t("dashboard.new.place.cityPlaceholder")} maxLength={80} autoComplete="address-level2" disabled={disabled} />
+        </div>
+        <div className="field">
+          <label htmlFor="new-quote-job-province">{t("dashboard.new.client.province")}</label>
+          <input id="new-quote-job-province" value={province} onChange={e => onProvince(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} placeholder={hintProvince || "MB"} maxLength={2} autoComplete="address-level1" disabled={disabled} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ─── Main page ───────────────────────────────────────────────────────────────
 export default function NewQuote() {
   const { t } = useLanguage();
@@ -198,6 +234,9 @@ export default function NewQuote() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [clientForm, setClientForm] = useState<ClientForm>(emptyClient);
   const [rememberClient, setRememberClient] = useState(false);
+  // DATI-1: dove si fa il lavoro, se diverso dall’indirizzo del cliente o non c’è un cliente.
+  const [jobCity, setJobCity] = useState("");
+  const [jobProvince, setJobProvince] = useState("");
 
   // APP-4a: what you type is kept on this phone until the quote is written
   // (a dropped connection on site loses nothing). Opened from the home
@@ -210,7 +249,7 @@ export default function NewQuote() {
   const draft = useQuoteDraft({
     userId,
     skipRestore: cameWithContent,
-    value: { input, templateId, targetTotalEur, clientMode, selectedClientId, clientForm },
+    value: { input, templateId, targetTotalEur, clientMode, selectedClientId, clientForm, jobCity, jobProvince },
     isEmpty: (d) => !d.input.trim() && !d.clientForm.nome.trim(),
     onRestore: (d) => {
       setInput(d.input ?? "");
@@ -219,6 +258,8 @@ export default function NewQuote() {
       setClientMode(d.clientMode ?? "none");
       setSelectedClientId(d.selectedClientId ?? null);
       setClientForm({ ...emptyClient, ...d.clientForm });
+      setJobCity(d.jobCity ?? "");
+      setJobProvince(d.jobProvince ?? "");
     },
   });
   const discardDraft = () => {
@@ -228,6 +269,8 @@ export default function NewQuote() {
     setClientMode("none");
     setSelectedClientId(null);
     setClientForm(emptyClient);
+    setJobCity("");
+    setJobProvince("");
   };
 
   useEffect(() => {
@@ -346,6 +389,8 @@ export default function NewQuote() {
           images: allAttachments.length > 0 ? allAttachments : undefined,
           templateId,
           targetTotalEur: parsedTarget,
+          jobCity: jobCity.trim() || undefined,
+          jobProvince: jobProvince.trim() || undefined,
         },
       },
       {
@@ -555,6 +600,16 @@ export default function NewQuote() {
             disabled={isAiSubmitting}
           />
 
+          <JobPlace
+            city={jobCity}
+            province={jobProvince}
+            onCity={setJobCity}
+            onProvince={setJobProvince}
+            hintCity={clientForm.city.trim()}
+            hintProvince={clientForm.province.trim()}
+            disabled={isAiSubmitting}
+          />
+
           <QuoteOptions
             templateId={templateId}
             onTemplate={chooseTemplate}
@@ -592,9 +647,19 @@ export default function NewQuote() {
             clearClient={clearClient}
           />
 
+          <JobPlace
+            city={jobCity}
+            province={jobProvince}
+            onCity={setJobCity}
+            onProvince={setJobProvince}
+            hintCity={clientForm.city.trim()}
+            hintProvince={clientForm.province.trim()}
+          />
+
           <ManualQuoteBuilder
             clientData={clientData}
             profileData={profile ?? undefined}
+            jobPlace={{ city: jobCity.trim(), province: jobProvince.trim() }}
           />
         </div>
       )}
