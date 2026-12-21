@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ImportedQuoteExtraction } from "@workspace/db";
-import { buildImportedPricesContext, contaVerificati } from "./quota";
+import { contaVerificati } from "./quota";
 import { pdfConMarchio } from "./pdf";
 
 const vecchio = (over: Partial<ImportedQuoteExtraction> = {}): ImportedQuoteExtraction => ({
@@ -37,21 +37,5 @@ describe("marchio PrevAI sul PDF (PREZZI-2)", () => {
 
   it("singoli e pacchetti restano puliti, anche quelli comprati prima", () => {
     for (const via of ["oneshot_clean", "oneshot_watermark", "pack_5", "monthly_starter"]) expect(pdfConMarchio({ unlockedWithPlan: via }, null)).toBe(false);
-  });
-});
-
-describe("prezzi dei vecchi preventivi per l'IA (PREZZI-2)", () => {
-  it("elenca le voci col prezzo, dal più recente, senza doppioni", () => {
-    const testo = buildImportedPricesContext([
-      { items: [{ descrizione: "Rasatura pareti", unita: "mq", prezzoUnitario: 12 }] },
-      { items: [{ descrizione: "rasatura pareti", unita: "mq", prezzoUnitario: 9 }, { descrizione: "Senza prezzo", prezzoUnitario: 0 }] },
-    ]);
-    expect(testo).toContain("Rasatura pareti (mq): 12€/unità");
-    expect(testo).not.toContain("9€");
-    expect(testo).not.toContain("Senza prezzo");
-  });
-
-  it("senza voci utili non aggiunge niente al prompt", () => {
-    expect(buildImportedPricesContext([{ items: null }, { items: [] }])).toBe("");
   });
 });

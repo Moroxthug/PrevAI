@@ -3,10 +3,10 @@ import { Router } from "express";
 import { requireAuth, getUserId, getUserName, getActorUserId } from "../middlewares/authMiddleware";
 import { requirePermission } from "../middlewares/requirePermission.js";
 import multer from "multer";
-import { db, quotesTable, projectsTable, quoteAttachmentsTable, quoteVariantsTable, quoteVersionsTable, businessProfilesTable, priceCatalogItemsTable, priceIntelligenceTable, uploadedDocumentsTable, quoteClientDataSchema, quoteCompanySnapshotSchema, paymentScheduleSchema, derivePaymentScheduleFromText, validatePaymentSchedule, paymentScheduleToText, normalizeProvince, quoteTaxLines, readQuoteClientData } from "@workspace/db";
+import { db, quotesTable, projectsTable, quoteAttachmentsTable, quoteVariantsTable, quoteVersionsTable, businessProfilesTable, quoteClientDataSchema, quoteCompanySnapshotSchema, paymentScheduleSchema, derivePaymentScheduleFromText, validatePaymentSchedule, paymentScheduleToText, normalizeProvince, quoteTaxLines, readQuoteClientData } from "@workspace/db";
 import { resolveQuoteTaxRate } from "../lib/tax.js";
 import { generateQuotePdfBuffer, generateCapitolatoPdfBuffer, pdfConMarchio } from "../quotes/pdf.js";
-import { eq, desc, count, sum, sql, and, avg, isNull, ne } from "drizzle-orm";
+import { eq, desc, count, sum, sql, and, isNull, ne } from "drizzle-orm";
 import { snapshotOf, startsNewVersion } from "../quotes/versions.js";
 import {
   UpdateQuoteBody,
@@ -17,16 +17,12 @@ import {
   RegenerateQuoteBody,
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { CAPITOLATO_REWRITE_PROMPT, ENRICH_VOCI_PROMPT } from "../lib/generateQuoteFromText.js";
 import {
-  AI_PROMPT,
-  REGIONAL_PRICING_GUIDANCE,
-  DESCRIPTION_QUALITY_GUIDANCE,
-  CAPITOLATO_CONTEXT,
-  COMMERCIAL_OFFER_CONTEXT,
-  CAPITOLATO_REWRITE_PROMPT,
-  ENRICH_VOCI_PROMPT,
-  DEFAULT_PAYMENT_TERMS,
-} from "../lib/generateQuoteFromText.js";
+  generateQuote, loadEngineContext, assembleComputo, withSources, engineErrorBody, EngineError,
+  DEFAULT_PAYMENT_TERMS, DEFAULT_QUOTE_TITLE, type EngineQuote, type ComputoChapter,
+} from "../quotes/engine/index.js";
+import { fixTypos } from "../quotes/engine/typos.js";
 import type { QuoteChapter, QuoteDiscount, QuoteCompanySnapshot, QuoteClientData, QuoteItem } from "@workspace/db";
 import {
   parseComputoMetrico, isComputoMetrico,
@@ -335,73 +331,6 @@ router.get("/quotes", requireAuth, async (req, res) => {
   }
 });
 
-function findRelevantCatalogItems(
-  input: string,
-  catalog: Array<typeof priceCatalogItemsTable.$inferSelect>,
-  limit = 20
-): Array<typeof priceCatalogItemsTable.$inferSelect> {
-  if (catalog.length <= limit) return catalog;
-
-  const words = input.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-  if (words.length === 0) return catalog.slice(0, limit);
-
-  const scored = catalog.map(item => {
-    const nameLower = item.nome.toLowerCase();
-    const catLower = (item.categoria || "").toLowerCase();
-    const noteLower = (item.note || "").toLowerCase();
-
-    let score = 0;
-    for (const word of words) {
-      if (nameLower.includes(word)) score += 3;
-      if (catLower.includes(word)) score += 1.5;
-      if (noteLower.includes(word)) score += 0.5;
-    }
-    return { item, score };
-  });
-
-  const filtered = scored
-    .filter(s => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(s => s.item);
-
-  if (filtered.length < limit) {
-    const addedIds = new Set(filtered.map(f => f.id));
-    for (const item of catalog) {
-      if (filtered.length >= limit) break;
-      if (!addedIds.has(item.id)) {
-        filtered.push(item);
-        addedIds.add(item.id);
-      }
-    }
-  }
-
-  return filtered.slice(0, limit);
-}
-
-function buildPastQuotesContext(
-  quotes: Array<{ rawInput: string; capitoli: unknown; totale: string }>
-): string {
-  const examples = quotes
-    .filter(q => Array.isArray(q.capitoli) && (q.capitoli as QuoteChapter[]).length > 0)
-    .slice(0, 3)
-    .map(q => {
-      const caps = q.capitoli as QuoteChapter[];
-      const voci = caps.flatMap(c => c.voci).slice(0, 8);
-      const prezziLines = voci
-        .map(v => `  - ${v.descrizione} (${v.um}): ${v.prezzoUnitario}€/unità`)
-        .join("\n");
-      const totale = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(Number(q.totale));
-      return `Lavoro: "${q.rawInput.slice(0, 120).replace(/\n/g, " ")}"\nTotale: ${totale}\nPrezzi applicati:\n${prezziLines}`;
-    });
-
-  if (examples.length === 0) return "";
-
-  return `PREVENTIVI PRECEDENTI DELL'UTENTE (usa come riferimento per coerenza di prezzi e stile):
-Questi sono preventivi già emessi dallo stesso utente. Mantieni coerenza con i prezzi unitari e le tipologie di lavorazione già usate, adattandoli al nuovo lavoro.
-
-${examples.join("\n\n---\n\n")}`;
-}
-
 // POST /api/quotes  (multipart/form-data: rawInput, clientData?, companySnapshot?, images[])
 router.post("/quotes", requireAuth, requirePermission("quotes", "edit"), aiCallLimiter, requireAiBudget, imageUpload.array("images", 3), async (req, res) => {
   try {
@@ -512,35 +441,23 @@ router.post("/quotes", requireAuth, requirePermission("quotes", "edit"), aiCallL
 Job description: ${rawInput}`;
     }
 
-    // Detect computo metrico in rawInput or document text to bypass AI entirely
-    const fullText = userMessage + "\n" + docTexts.join("\n");
-    const isStructured = isComputoMetrico(fullText);
-    if (isStructured) {
-      req.log.info({ userId }, "Structured computo metrico detected; bypassing AI.");
-    }
-
-    // Detect tabular computo metrico format (PDF extracts with Category/Description/UM/QTA columns)
-    const isTabular = docTexts.length > 0 && isTabularComputoMetrico(docTexts.join("\n"));
-    let tabularData: ReturnType<typeof parseTabularComputoMetrico> = null;
-    if (isTabular) {
-      tabularData = parseTabularComputoMetrico(docTexts.join("\n"));
-      if (tabularData && tabularData.totalVoci >= 5) {
-        req.log.info({ userId, totalVoci: tabularData.totalVoci }, "Tabular computo metrico detected; extracting structured voci list.");
-      }
-    }
-
-    // Detect numbered computo metrico (Italian "A. Demolizioni" + N° rows + Subtotale format)
-    // This is the most common format from Italian computo software.
-    // Check BEFORE isTabular to give it priority — it extracts actual prices from the document.
+    // Un computo dell'impresa (numerato, tabellare o scritto nel testo) non passa dal modello: le
+    // voci sono le sue. Il numerato vince sul tabellare perché porta i prezzi veri del documento.
+    // Un documento riconosciuto come computo ma con troppe poche voci va al modello come gli altri.
     const docJoined = docTexts.join("\n");
-    const isNumbered = docTexts.length > 0 && isNumberedComputoMetrico(docJoined);
-    let numberedData: ReturnType<typeof parseNumberedComputoMetrico> = null;
-    if (isNumbered) {
-      numberedData = parseNumberedComputoMetrico(docJoined);
-      req.log.info({ userId, totalVoci: numberedData?.totalVoci ?? 0 }, "Numbered computo metrico detected; deterministic parse with actual prices.");
+    const fullText = userMessage + "\n" + docJoined;
+    const numberedData = docTexts.length > 0 && isNumberedComputoMetrico(docJoined) ? parseNumberedComputoMetrico(docJoined) : null;
+    const numbered = numberedData && numberedData.totalVoci >= 3 ? numberedData : null;
+    const tabularData = !numbered && docTexts.length > 0 && isTabularComputoMetrico(docJoined) ? parseTabularComputoMetrico(docJoined) : null;
+    const tabular = tabularData && tabularData.totalVoci >= 5 ? tabularData : null;
+    const structuredData = !numbered && !tabular && isComputoMetrico(fullText) ? parseComputoMetrico(fullText) : null;
+    const structured = structuredData && structuredData.some((c) => c.voci.length > 0) ? structuredData : null;
+    const usedAi = !numbered && !tabular && !structured;
+    if (!usedAi) {
+      req.log.info({ userId, computo: numbered ? "numbered" : tabular ? "tabular" : "structured", totalVoci: numbered?.totalVoci ?? tabular?.totalVoci, targetTotalEur }, "Computo metrico detected; bypassing AI.");
     }
 
-    if (docTexts.length > 0 && !isStructured && !isTabular && !isNumbered) {
+    if (usedAi && docTexts.length > 0) {
       userMessage += `\n\n\nCONTENUTO ESTRATTO DAI DOCUMENTI ALLEGATI:
 ${docTexts.join("\n\n---\n\n")}
 
@@ -548,39 +465,9 @@ ISTRUZIONE OBBLIGATORIA SUI DOCUMENTI ALLEGATI:
 L'utente ha allegato un documento con un computo metrico dettagliato. Ogni singola voce e ogni singolo elemento elencato nel documento deve diventare una riga distinta nel preventivo. NON riassumere, NON accorpare, NON omettere. Trasforma il documento 1:1 in voci di lavoro: prendi ogni elemento, mantieni descrizione, unità di misura, quantità e prezzo unitario, e inseriscilo come voce separata nel capitolo appropriato. Se necessario, crea PIÙ CAPITOLI per contenere tutte le voci. Non applicare sconti o modifiche ai prezzi unitari forniti nel documento.`;
     }
 
-    // Fetch business profile, recent quotes, catalog items, and price intelligence in parallel
-    const [fetchedProfileResult, recentQuotes, catalogItems, processedDocCount, priceIntelligenceItems] = await Promise.all([
-      companySnapshotInput
-        ? Promise.resolve([])
-        : db.select().from(businessProfilesTable).where(eq(businessProfilesTable.userId, userId)),
-      db.select({
-        rawInput: quotesTable.rawInput,
-        capitoli: quotesTable.capitoli,
-        totale: quotesTable.totale,
-      })
-        .from(quotesTable)
-        .where(eq(quotesTable.userId, userId))
-        .orderBy(desc(quotesTable.createdAt))
-        .limit(5),
-      db.select()
-        .from(priceCatalogItemsTable)
-        .where(eq(priceCatalogItemsTable.userId, userId))
-        .orderBy(priceCatalogItemsTable.categoria, priceCatalogItemsTable.nome),
-      db.select({ cnt: count() })
-        .from(uploadedDocumentsTable)
-        .where(and(eq(uploadedDocumentsTable.userId, userId), eq(uploadedDocumentsTable.status, "done"))),
-      db.select({
-        workType: priceIntelligenceTable.workType,
-        zone: priceIntelligenceTable.zone,
-        avgPrice: avg(sql`${priceIntelligenceTable.unitPrice}::numeric`),
-        unit: sql<string | null>`max(${priceIntelligenceTable.unit})`,
-      })
-        .from(priceIntelligenceTable)
-        .where(eq(priceIntelligenceTable.userId, userId))
-        .groupBy(priceIntelligenceTable.workType, priceIntelligenceTable.zone)
-        .orderBy(priceIntelligenceTable.workType, priceIntelligenceTable.zone),
-    ]);
-    const [fetchedProfile] = fetchedProfileResult as (typeof businessProfilesTable.$inferSelect)[];
+    const fetchedProfile = companySnapshotInput
+      ? undefined
+      : (await db.select().from(businessProfilesTable).where(eq(businessProfilesTable.userId, userId)))[0];
 
     const resolvedSnapshot: QuoteCompanySnapshot | null = companySnapshotInput
       ? {
@@ -602,413 +489,77 @@ L'utente ha allegato un documento con un computo metrico dettagliato. Ogni singo
           }
         : null;
 
-    // Build past-quotes context for pricing consistency
-    const pastContext = buildPastQuotesContext(recentQuotes as { rawInput: string; capitoli: unknown; totale: string }[]);
-
-    // Build catalog context if user has custom price items
-    const relevantCatalogItems = findRelevantCatalogItems(rawInput, catalogItems, 20);
-    const catalogContext = relevantCatalogItems.length > 0
-      ? `LISTINO PREZZI PERSONALIZZATO DELL'UTENTE (usa questi prezzi come riferimento PRIORITARIO quando le lavorazioni corrispondono — adatta le quantità al lavoro richiesto):
-${relevantCatalogItems
-  .map(item => `  - ${item.nome} (${item.um}): ${Number(item.prezzoUnitario).toFixed(2)}€/unità${item.categoria ? ` [${item.categoria}]` : ""}${item.note ? ` — ${item.note}` : ""}`)
-  .join("\n")}
-
-Quando usi una voce del listino, applica il prezzo unitario esatto o molto simile. Per lavorazioni non presenti nel listino, usa i prezzi di mercato standard.`
-      : "";
-
-    // Build misure context if provided
-    let misureContext = "";
-    if (misure && typeof misure === "object" && Object.keys(misure).length > 0) {
-      misureContext = `MISURE E DIMENSIONI DELL'IMMOBILE (vincolanti per il calcolo delle quantità):
-${Object.entries(misure)
-  .map(([key, val]) => `  - ${key}: ${val}`)
-  .join("\n")}
-
-Usa queste misure esatte per calcolare matematicamente le quantità delle singole lavorazioni richieste nel preventivo. Non inventare quantità arbitrarie che contraddicono queste dimensioni.`;
-    }
-
-    // Build price intelligence context from user's uploaded documents (activated when ≥3 docs processed)
-    const docCount = Number(processedDocCount[0]?.cnt ?? 0);
-    const priceIntelContext = docCount >= 3 && priceIntelligenceItems.length > 0
-      ? `PRICE INTELLIGENCE PERSONALIZZATA (estratta da ${docCount} preventivi reali dell'utente — usa questi prezzi come guida per la zona e le tipologie di lavoro dell'utente):
-${priceIntelligenceItems
-  .slice(0, 30)
-  .map(item => `  - ${item.workType}${item.zone ? ` [${item.zone}]` : ""}: ${Number(item.avgPrice ?? 0).toFixed(2)}€${item.unit ? `/${item.unit}` : ""}`)
-  .join("\n")}
-
-Questi prezzi riflettono i valori reali applicati dall'utente nel suo mercato locale. Dove disponibile, la zona geografica è indicata tra parentesi quadre. Usali come riferimento prioritario quando le lavorazioni e la zona richieste corrispondono.`
-      : "";
-
     const hasImages = imageDataUrls.length > 0;
+    const { jobCity, jobProvince } = readJobPlace(req.body as Record<string, unknown>);
 
-    const imagesContext = hasImages
-      ? `ISTRUZIONI PER LE IMMAGINI ALLEGATE:
-L'utente ha allegato ${imageDataUrls.length === 1 ? "una foto" : `${imageDataUrls.length} foto`} a supporto della richiesta. DEVI analizzarle attentamente ed estrarne ogni informazione utile per il preventivo:
-- Appunti scritti a mano (anche in corsivo): TRASCRIVI E INTERPRETA misure, quantità, descrizioni di lavori, materiali, marche, modelli, indirizzi, nomi clienti
-- Schizzi e disegni tecnici: deduci dimensioni, layout, tipologia di intervento
-- Foto di cantiere o di ambienti: identifica superfici, stato dei luoghi, lavorazioni necessarie, eventuali criticità
-- Etichette/foto di prodotti: estrai marca, modello, codici, caratteristiche tecniche
-- Documenti, planimetrie, computi: usa i numeri e le voci come base
-NON RIFIUTARE MAI di leggere o interpretare un'immagine: gli appunti dell'artigiano sono lo strumento principale di lavoro. Se un dato è illeggibile, fai un'assunzione ragionevole e procedi.
-Combina sempre le informazioni estratte dalle immagini con la descrizione testuale dell'utente per generare il preventivo più completo e accurato possibile.
-RICORDA: l'output deve essere SOLO JSON valido secondo lo schema indicato — MAI testo libero, MAI rifiuti, MAI spiegazioni.`
-      : "";
-
-    const targetTotalContext = targetTotalEur
-      ? `IMPORTO TOTALE OBBLIGATORIO:
-Il preventivo DEVE avere un totale LORDO (IVA inclusa al 22%) di CIRCA €${targetTotalEur.toLocaleString("it-IT")}. Questo è un vincolo assoluto.
-Il subtotale imponibile deve essere circa €${Math.round(targetTotalEur / 1.22).toLocaleString("it-IT")}.
-Distribuisci i prezzi unitari di TUTTE le voci in modo che la somma rispetti questo importo. Non ignorare questo vincolo.
-Se il documento allegato ha molte voci, mantienile tutte e adegua i prezzi proporzionalmente per arrivare al totale richiesto.`
-      : "";
-
-    const templateStyleContext =
-      templateId === "arosio"
-        ? `${CAPITOLATO_CONTEXT}
-
-Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
-        : templateId === "mariagrazia"
-        ? COMMERCIAL_OFFER_CONTEXT
-        : null;
-
-    let aiData: {
-      titolo_riga1?: string;
-      titolo_riga2?: string;
-      numero_preventivo_data?: string;
-      cliente?: { nome?: string; indirizzo?: string };
-      descrizione_generale?: string;
-      capitoli?: Array<{
-        lettera?: string;
-        titolo?: string;
-        osservazione?: string;
-        voci?: Array<{
-          descrizione?: string;
-          um?: string;
-          quantita?: number;
-          prezzo_unitario?: number;
-          totale?: number;
-        }>;
-        subtotale?: number;
-      }>;
-      sconto?: { percentuale?: number; importo_scontato?: number } | null;
-      condizioni_pagamento?: string[];
-      subtotale?: number;
-      iva_percentuale?: number;
-      iva_valore?: number;
-      totale?: number;
-      note?: string;
-    } = {};
-
-    let promptTokens: number | null = null;
-    let completionTokens: number | null = null;
-    let totalTokens: number | null = null;
-    let modelUsed: string | null = null;
-    let apiCost: string | null = null;
-
-    if (!isStructured && !isTabular && !isNumbered) {
-      const targetModel = (hasImages || docTexts.length > 0) ? "gpt-4o" : "gpt-4o-mini";
-      const completion = await openai.chat.completions.create({
-        model: targetModel,
-        max_completion_tokens: (hasImages || docTexts.length > 0) ? 16384 : 8192,
-        temperature: 0.3,
-        messages: [
-          { role: "system", content: AI_PROMPT },
-          { role: "system", content: REGIONAL_PRICING_GUIDANCE },
-          { role: "system", content: DESCRIPTION_QUALITY_GUIDANCE },
-          ...(catalogContext ? [{ role: "system" as const, content: catalogContext }] : []),
-          ...(misureContext ? [{ role: "system" as const, content: misureContext }] : []),
-          ...(priceIntelContext ? [{ role: "system" as const, content: priceIntelContext }] : []),
-          ...(pastContext ? [{ role: "system" as const, content: pastContext }] : []),
-          ...(targetTotalContext ? [{ role: "system" as const, content: targetTotalContext }] : []),
-          ...(templateStyleContext ? [{ role: "system" as const, content: templateStyleContext }] : []),
-          ...(imagesContext ? [{ role: "system" as const, content: imagesContext }] : []),
-          {
-            role: "user",
-            content: hasImages
-              ? [
-                  { type: "text" as const, text: userMessage },
-                  ...imageDataUrls.map(img => ({
-                    type: "image_url" as const,
-                    image_url: { url: img, detail: "high" as const },
-                  })),
-                ]
-              : userMessage,
-          },
-        ],
-      });
-
-      const usage = completion.usage;
-      recordAiUsage({ userId, model: targetModel, kind: hasImages ? "ai_vision" : "ai_text", usage, relatedEntityType: "quote_generation" });
-      promptTokens = usage?.prompt_tokens ?? 0;
-      completionTokens = usage?.completion_tokens ?? 0;
-      totalTokens = usage?.total_tokens ?? 0;
-      modelUsed = completion.model || targetModel;
-
-      const isMini = modelUsed.includes("mini");
-      const isGpt4 = modelUsed.includes("gpt-4o") && !isMini;
-      const pCostRate = isMini ? 0.00000015 : isGpt4 ? 0.000005 : 0.00000059;
-      const cCostRate = isMini ? 0.00000060 : isGpt4 ? 0.000015 : 0.00000079;
-      apiCost = ((promptTokens * pCostRate) + (completionTokens * cCostRate)).toFixed(6);
-
-      const content = completion.choices[0]?.message?.content ?? "{}";
+    // MOTORE-1: voci, prezzi e totali escono dal motore (quotes/engine), lo stesso di WhatsApp,
+    // assistente e widget. Qui restano solo la lettura della richiesta e il salvataggio.
+    type Draft = Pick<EngineQuote, "titoloRiga1" | "titoloRiga2" | "cliente" | "descrizioneGenerale" | "capitoli" | "original" | "context" | "sconto" | "condizioniPagamento" | "subtotale" | "ivaPercentuale" | "ivaValore" | "totale" | "note"> & { usage: EngineQuote["usage"] | null };
+    let draft: Draft;
+    if (usedAi) {
       try {
-        const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-        aiData = JSON.parse(cleaned);
-      } catch {
-        req.log.error({ content, hasImages }, "Failed to parse AI JSON");
-        const isRefusal = /mi dispiace|mi spiace|non (posso|riesco)|sorry|i cannot|i can't/i.test(content);
-        if (isRefusal && hasImages) {
-          res.status(422).json({
-            error: "The AI couldn't interpret the attached images. Try rephrasing the text description with more details (measurements, materials, work items), or upload clearer photos.",
-            code: "AI_IMAGE_REFUSAL",
-          });
-          return;
-        }
-        res.status(422).json({
-          error: "The AI didn't return a valid quote. Please try again in a moment or rephrase your request.",
-          code: "AI_INVALID_OUTPUT",
+        draft = await generateQuote({
+          userId, channel: "web", rawInput, userMessage, documentText: docJoined || undefined, imageDataUrls, misure,
+          client: clientDataInput ?? null, jobCity, jobProvince, templateId, targetTotalEur, log: req.log,
         });
+      } catch (err) {
+        if (!(err instanceof EngineError)) throw err;
+        res.status(422).json(engineErrorBody(err.code, hasImages));
         return;
       }
-    } else if (isNumbered && numberedData && numberedData.totalVoci >= 3) {
-      // Numbered computo metrico: BYPASS AI entirely — use ACTUAL prices from document
-      // This format (A. Demolizioni + numbered rows + chapter subtotal) is the most common
-      // one produced by Italian computo-metrico software. The AI summarizes C/D/E chapters; we don't.
-      req.log.info({ userId, totalVoci: numberedData.totalVoci, targetTotalEur }, "Numbered computo: bypassing AI, using actual prices from document");
-
-      const chaptersRaw = numberedData.sections.map((s) => {
-        const voci = s.voci.map(v => {
-          // Use actual price from the document; fall back to estimation only if missing
-          let pu = v.prezzoUnitario;
-          if (!pu || pu <= 0) {
-            pu = estimatePriceForVoce(s.titolo, v.descrizione, v.um);
-          }
-          const qty = v.quantita > 0 ? v.quantita : 1;
-          const totale = Math.round(qty * pu * 100) / 100;
-          return {
-            descrizione: v.descrizione,
-            um: v.um,
-            quantita: qty,
-            prezzo_unitario: pu,
-            totale,
-          };
-        });
-        const subtotale = voci.reduce((sum, v) => sum + v.totale, 0);
-        return {
-          lettera: s.lettera,
-          titolo: s.titolo,
-          osservazione: getChapterDescription(s.titolo),
-          voci,
-          subtotale,
-        };
-      });
-
-      // Apply proportional scaling to hit targetTotalEur (tax included) if provided
-      let chapters = chaptersRaw;
-      let subTot = chaptersRaw.reduce((sum, c) => sum + c.subtotale, 0);
-
-      if (targetTotalEur && subTot > 0) {
-        const ivaRate = 0.22;
-        const targetSubtotale = targetTotalEur / (1 + ivaRate);
-        const scaleFactor = targetSubtotale / subTot;
-        req.log.info({ scaleFactor, rawSubtotale: subTot, targetSubtotale }, "Numbered computo: applying price scaling to hit target total");
-
-        chapters = chaptersRaw.map(c => {
-          const voci = c.voci.map(v => {
-            const newPu = Math.round(v.prezzo_unitario * scaleFactor * 100) / 100;
-            const newTotale = Math.round(v.quantita * newPu * 100) / 100;
-            return { ...v, prezzo_unitario: newPu, totale: newTotale };
-          });
-          return { ...c, voci, subtotale: voci.reduce((s, v) => s + v.totale, 0) };
-        });
-        subTot = chapters.reduce((sum, c) => sum + c.subtotale, 0);
-      }
-
-      chapters = await enrichVociDescrizioni(chapters, userId);
-
-      const iva = Math.round(subTot * 22) / 100;
-      const totale = Math.round((subTot + iva) * 100) / 100;
-
-      aiData = {
-        capitoli: chapters,
-        subtotale: subTot,
-        iva_percentuale: 22,
-        iva_valore: iva,
-        totale,
-        descrizione_generale: "Preventivo a voci generato dal listino prezzi caricato.",
-        note: "Preventivo valido 30 giorni",
-        sconto: { percentuale: 0, importo_scontato: 0 },
-        condizioni_pagamento: DEFAULT_PAYMENT_TERMS,
-        titolo_riga1: "Analisi Economica e Computo Metrico Prezzato",
-        titolo_riga2: "",
-        numero_preventivo_data: "",
-        cliente: { nome: "", indirizzo: "" },
-      };
-    } else if (isTabular && tabularData && tabularData.totalVoci >= 5) {
-      // Tabular computo metrico: BYPASS AI entirely — build quote deterministically
-      // The AI truncates JSON when there are too many voci; deterministic pricing is reliable
-      req.log.info({ userId, totalVoci: tabularData.totalVoci, targetTotalEur }, "Tabular computo: bypassing AI, deterministic pricing");
-
-      const chaptersRaw = tabularData.sections.map((s, idx) => {
-        const voci = s.voci.map(v => {
-          const estimatedPrice = estimatePriceForVoce(v.categoria, v.descrizione, v.um);
-          const totale = Math.round(v.quantita * estimatedPrice * 100) / 100;
-          return {
-            descrizione: v.descrizione,
-            um: v.um,
-            quantita: v.quantita,
-            prezzo_unitario: estimatedPrice,
-            totale,
-          };
-        });
-        const subtotale = voci.reduce((sum, v) => sum + v.totale, 0);
-        return {
-          lettera: String.fromCharCode(65 + idx),
-          titolo: s.titolo,
-          osservazione: getChapterDescription(s.titolo),
-          voci,
-          subtotale,
-        };
-      });
-
-      // Apply proportional scaling to hit the target total (tax included) if provided
-      let chapters = chaptersRaw;
-      let subTot = chaptersRaw.reduce((sum, c) => sum + c.subtotale, 0);
-
-      if (targetTotalEur && subTot > 0) {
-        const ivaRate = 0.22;
-        const targetSubtotale = targetTotalEur / (1 + ivaRate);
-        const scaleFactor = targetSubtotale / subTot;
-        req.log.info({ scaleFactor, rawSubtotale: subTot, targetSubtotale }, "Tabular computo: applying price scaling to hit target total");
-
-        chapters = chaptersRaw.map(c => {
-          const voci = c.voci.map(v => {
-            const newPu = Math.round(v.prezzo_unitario * scaleFactor * 100) / 100;
-            const newTotale = Math.round(v.quantita * newPu * 100) / 100;
-            return { ...v, prezzo_unitario: newPu, totale: newTotale };
-          });
-          return { ...c, voci, subtotale: voci.reduce((s, v) => s + v.totale, 0) };
-        });
-        subTot = chapters.reduce((sum, c) => sum + c.subtotale, 0);
-      }
-
-      chapters = await enrichVociDescrizioni(chapters, userId);
-
-      const iva = Math.round(subTot * 22) / 100;
-      const totale = Math.round((subTot + iva) * 100) / 100;
-
-      aiData = {
-        capitoli: chapters,
-        subtotale: subTot,
-        iva_percentuale: 22,
-        iva_valore: iva,
-        totale,
-        descrizione_generale: "Analisi economica e computo metrico prezzato",
-        note: "Preventivo valido 30 giorni",
-        sconto: { percentuale: 0, importo_scontato: 0 },
-        condizioni_pagamento: DEFAULT_PAYMENT_TERMS,
-        titolo_riga1: "Analisi Economica e Computo Metrico Prezzato",
-        titolo_riga2: "",
-        numero_preventivo_data: "",
-        cliente: { nome: "", indirizzo: "" },
-      };
     } else {
-      const parsedCapitoli = parseComputoMetrico(fullText);
-      const subTot = parsedCapitoli?.reduce((sum, c) => sum + c.subtotale, 0) ?? 0;
-      const iva = Math.round(subTot * 22) / 100;
-      aiData = {
-        capitoli: parsedCapitoli?.map(c => ({
-          lettera: c.lettera,
-          titolo: c.titolo,
-          osservazione: c.osservazione,
-          voci: c.voci.map(v => ({
-            descrizione: v.descrizione,
-            um: v.um,
-            quantita: v.quantita,
-            prezzo_unitario: v.prezzoUnitario,
-            totale: v.totale,
-          })),
-          subtotale: c.subtotale,
-        })) ?? [],
-        subtotale: subTot,
-        iva_percentuale: 22,
-        iva_valore: iva,
-        totale: subTot + iva,
-        descrizione_generale: "Analisi economica e computo metrico prezzato",
+      const chapters: ComputoChapter[] = numbered
+        ? numbered.sections.map((s) => ({
+            lettera: s.lettera, titolo: s.titolo, osservazione: getChapterDescription(s.titolo),
+            // Il prezzo scritto nel documento resta; dove manca si parte dalla stima fissa.
+            voci: s.voci.map((v) => v.prezzoUnitario > 0
+              ? { descrizione: v.descrizione, um: v.um, quantita: v.quantita, prezzoUnitario: v.prezzoUnitario, fromDocument: true }
+              : { descrizione: v.descrizione, um: v.um, quantita: v.quantita, prezzoUnitario: estimatePriceForVoce(s.titolo, v.descrizione, v.um), fromDocument: false }),
+          }))
+        : tabular
+          ? tabular.sections.map((s, idx) => ({
+              lettera: String.fromCharCode(65 + idx), titolo: s.titolo, osservazione: getChapterDescription(s.titolo),
+              voci: s.voci.map((v) => ({ descrizione: v.descrizione, um: v.um, quantita: v.quantita, prezzoUnitario: estimatePriceForVoce(v.categoria, v.descrizione, v.um), fromDocument: false })),
+            }))
+          : structured!.map((c) => ({
+              lettera: c.lettera, titolo: c.titolo, osservazione: c.osservazione,
+              voci: c.voci.map((v) => ({ descrizione: v.descrizione, um: v.um, quantita: v.quantita, prezzoUnitario: v.prezzoUnitario, fromDocument: true })),
+            }));
+      const engineContext = await loadEngineContext({ userId, client: clientDataInput ?? null, jobCity, jobProvince, requestText: fullText });
+      const ivaPercentuale = resolveQuoteTaxRate(undefined, profile?.province);
+      const computo = assembleComputo({ chapters, refs: engineContext.refs, targetTotalEur: structured ? null : targetTotalEur, ivaPercentuale, requestText: rawInput, misure });
+      draft = {
+        titoloRiga1: DEFAULT_QUOTE_TITLE,
+        titoloRiga2: "",
+        cliente: { nome: "", indirizzo: "" },
+        descrizioneGenerale: numbered ? "Preventivo a voci generato dal listino prezzi caricato." : "Analisi economica e computo metrico prezzato",
+        capitoli: computo.capitoli,
+        original: computo.original,
+        context: computo.context,
+        sconto: null,
+        condizioniPagamento: DEFAULT_PAYMENT_TERMS,
+        subtotale: computo.totals.subtotale,
+        ivaPercentuale,
+        ivaValore: computo.totals.ivaValore,
+        totale: computo.totals.totale,
         note: "Preventivo valido 30 giorni",
+        usage: null,
       };
     }
 
-    // NOTE: totale/subtotale for each line item and chapter are always
-    // RECOMPUTED here from quantita * prezzoUnitario rather than trusted from
-    // the AI's own aiData.totale/subtotale/iva_valore fields. The model
-    // sometimes echoes the literal "0" placeholders from the prompt's example
-    // JSON for the top-level totals even while correctly computing every
-    // per-item and per-chapter number, which used to make the request fail
-    // the "AI returned empty or invalid quote structure" check below.
-    let capitoli: QuoteChapter[] = (aiData.capitoli ?? []).map((cap) => {
-      let capSubtotale = 0;
-      const voci = (cap.voci ?? []).map((v) => {
-        const quantita = Number(v.quantita ?? 0);
-        const prezzoUnitario = Number(v.prezzo_unitario ?? 0);
-        const totale = Number((quantita * prezzoUnitario).toFixed(2));
-        capSubtotale += totale;
-        return {
-          descrizione: v.descrizione ?? "",
-          um: v.um ?? "a.c.",
-          quantita,
-          prezzoUnitario,
-          totale,
-        };
-      });
-      return {
-        lettera: cap.lettera ?? "A",
-        titolo: cap.titolo ?? "",
-        osservazione: cap.osservazione ?? "Voce ordinaria",
-        voci,
-        subtotale: Number(capSubtotale.toFixed(2)),
-      };
-    });
-
-    if (templateId === "arosio" || templateId === "mariagrazia") {
+    // Le descrizioni: i refusi nei computi scritti a mano (lì il modello non riscrive niente), lo
+    // stile capitolato dove il documento o il modello di preventivo lo chiedono. I prezzi non cambiano.
+    let capitoli: QuoteChapter[] = draft.capitoli;
+    if (structured) capitoli = (await fixTypos(capitoli, userId)).capitoli;
+    if (numbered || tabular || templateId === "arosio" || templateId === "mariagrazia") {
       capitoli = await enrichVociDescrizioni(capitoli, userId);
     }
+    const { sconto, condizioniPagamento, subtotale, ivaPercentuale, ivaValore, totale } = draft;
 
-    const calculatedSubtotale = Number(capitoli.reduce((sum, c) => sum + c.subtotale, 0).toFixed(2));
-
-    const scontoRaw = aiData.sconto;
-    const scontoPercentuale = scontoRaw ? Number(scontoRaw.percentuale ?? 0) : 0;
-    // Phase 67: `importoScontato` is the *discounted subtotal* everywhere the
-    // quote is rendered (PDFs, HTML, dashboard editor) — not the discount
-    // amount. Storing the amount here made a 10 % discount print as "−$9,000".
-    const discountAmount = scontoPercentuale > 0 ? Number((calculatedSubtotale * scontoPercentuale / 100).toFixed(2)) : 0;
-    const importoScontato = Number((calculatedSubtotale - discountAmount).toFixed(2));
-    const sconto: QuoteDiscount | null =
-      scontoPercentuale > 0 ? { percentuale: scontoPercentuale, importoScontato } : null;
-
-    const condizioniPagamento = aiData.condizioni_pagamento ?? [
-      "15% deposit upon contract signing",
-      "35% upon delivery of materials and start of work",
-      "35% upon substantial completion",
-      "15% final balance upon completion and client walkthrough",
-    ];
-
-    const subtotale = calculatedSubtotale;
-    const ivaPercentuale = resolveQuoteTaxRate(aiData.iva_percentuale, profile?.province);
-    const imponibile = importoScontato;
-    const ivaValore = Number((imponibile * ivaPercentuale / 100).toFixed(2));
-    const totale = Number((imponibile + ivaValore).toFixed(2));
-
-    // Sanity check: reject empty/zero-value AI output before persisting a junk quote
-    const hasAnyVoci = capitoli.some(c => Array.isArray(c.voci) && c.voci.length > 0);
-    if (capitoli.length === 0 || !hasAnyVoci || totale <= 0) {
-      req.log.error({ aiData, hasImages }, "AI returned empty or invalid quote structure");
-      res.status(422).json({
-        error: hasImages
-          ? "The AI couldn't extract useful information from the images. Try adding more detail to the text description (work items, measurements, materials)."
-          : "The AI couldn't generate a quote from the description provided. Try adding more detail (work items, measurements, materials).",
-        code: "AI_EMPTY_QUOTE",
-      });
+    // Sanity check: reject empty/zero-value output before persisting a junk quote
+    if (!capitoli.some((c) => c.voci.length > 0) || totale <= 0) {
+      req.log.error({ computo: !usedAi, hasImages }, "Empty or invalid quote structure");
+      res.status(422).json(engineErrorBody("AI_EMPTY_QUOTE", hasImages));
       return;
     }
 
@@ -1027,12 +578,7 @@ Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
           ...(clientDataInput.email ? { email: clientDataInput.email } : null),
           ...(clientDataInput.phone ? { phone: clientDataInput.phone } : null),
         }
-      : {
-          nome: aiData.cliente?.nome ?? "",
-          indirizzo: aiData.cliente?.indirizzo ?? "",
-        };
-
-    const { jobCity, jobProvince } = readJobPlace(req.body as Record<string, unknown>);
+      : draft.cliente;
 
     const [quote] = await db.transaction(async (tx) => {
       // Row lock the user's business profile record to prevent concurrent quote creation
@@ -1049,42 +595,41 @@ Imposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`
           jobCity,
           ...(jobProvince ? { province: jobProvince } : null),
           companySnapshot: resolvedSnapshot,
-          descrizioneGenerale: aiData.descrizione_generale ?? "",
+          descrizioneGenerale: draft.descrizioneGenerale,
           items: [],
           capitoli,
           sconto,
           condizioniPagamento,
           capitolatoPro: !!(profile?.subscriptionStatus === "active" && pianoPagante(profile?.subscriptionPlan)),
-          titoloPreventivoRiga1: aiData.titolo_riga1 ?? "Analisi Economica e Computo Metrico Prezzato",
-          titoloPreventivoRiga2: aiData.titolo_riga2 ?? "",
+          titoloPreventivoRiga1: draft.titoloRiga1,
+          titoloPreventivoRiga2: draft.titoloRiga2,
           numeroPreventivoData,
           subtotale: subtotale.toFixed(2),
           ivaPercentuale: ivaPercentuale.toFixed(3),
           ivaValore: ivaValore.toFixed(2),
           totale: totale.toFixed(2),
-          note: aiData.note ?? "Preventivo valido 30 giorni",
-          promptTokens,
-          completionTokens,
-          totalTokens,
-          modelUsed,
-          apiCost,
+          note: draft.note,
+          promptTokens: draft.usage?.promptTokens ?? null,
+          completionTokens: draft.usage?.completionTokens ?? null,
+          totalTokens: draft.usage?.totalTokens ?? null,
+          modelUsed: draft.usage?.model ?? null,
+          apiCost: draft.usage ? draft.usage.apiCost.toFixed(6) : null,
         })
         .returning();
     });
 
     await linkQuoteToClient(quote!, profile?.province);
 
-    // DATI-1: quello che il sistema ha proposto, prima che l'impresa lo tocchi. I prezzi vengono
-    // dall'IA, dal computo caricato (numerato o scritto nel testo) o dalla stima fissa (tabellare).
-    const usedAi = !isStructured && !isTabular && !isNumbered;
+    // DATI-1: quello che il sistema ha proposto, prima che l'impresa lo tocchi. MOTORE-1: ogni voce
+    // porta la fonte del suo prezzo (dettato, listino, storico, prezzario, documento, stima).
     await saveAiOriginal({
       quoteId: quote!.id,
       userId,
-      kind: usedAi ? "ia" : isNumbered && numberedData && numberedData.totalVoci >= 3 ? "documento" : isTabular && tabularData && tabularData.totalVoci >= 5 ? "stima" : "documento",
+      kind: usedAi ? "ia" : tabular ? "stima" : "documento",
       channel: quote!.source ?? "web",
-      model: modelUsed,
-      context: { documents: docFiles.length, images: imageFiles.length, targetTotal: targetTotalEur !== null, catalogItems: usedAi ? relevantCatalogItems.length : 0 },
-      capitoli,
+      model: draft.usage?.model ?? null,
+      context: { ...draft.context, documents: docFiles.length, images: imageFiles.length, targetTotal: targetTotalEur !== null },
+      capitoli: withSources(capitoli, draft.original),
     });
 
     // Save attachments to object storage + quote_attachments table
@@ -1938,178 +1483,55 @@ router.post("/quotes/:id/regenerate", requireAuth, requirePermission("quotes", "
 Job description: ${inputText}`;
     }
 
-    // Fetch recent quotes and catalog in parallel for pricing context
-    const [recentQuotes, catalogItems] = await Promise.all([
-      db.select({ rawInput: quotesTable.rawInput, capitoli: quotesTable.capitoli, totale: quotesTable.totale })
-        .from(quotesTable)
-        .where(eq(quotesTable.userId, userId))
-        .orderBy(desc(quotesTable.createdAt))
-        .limit(5),
-      db.select()
-        .from(priceCatalogItemsTable)
-        .where(eq(priceCatalogItemsTable.userId, userId))
-        .orderBy(priceCatalogItemsTable.categoria, priceCatalogItemsTable.nome),
-    ]);
-
-    const pastContext = buildPastQuotesContext(recentQuotes as { rawInput: string; capitoli: unknown; totale: string }[]);
-
-    const catalogContext = catalogItems.length > 0
-      ? `LISTINO PREZZI PERSONALIZZATO DELL'UTENTE (usa questi prezzi come riferimento PRIORITARIO quando le lavorazioni corrispondono — adatta le quantità al lavoro richiesto):
-${catalogItems
-  .map(item => `  - ${item.nome} (${item.um}): ${Number(item.prezzoUnitario).toFixed(2)}€/unità${item.categoria ? ` [${item.categoria}]` : ""}${item.note ? ` — ${item.note}` : ""}`)
-  .join("\n")}
-
-Quando usi una voce del listino, applica il prezzo unitario esatto o molto simile. Per lavorazioni non presenti nel listino, usa i prezzi di mercato standard.`
-      : "";
-
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      max_completion_tokens: 8192,
-      temperature: 0.3,
-      messages: [
-        { role: "system", content: AI_PROMPT },
-        { role: "system", content: REGIONAL_PRICING_GUIDANCE },
-        { role: "system", content: DESCRIPTION_QUALITY_GUIDANCE },
-        ...(catalogContext ? [{ role: "system" as const, content: catalogContext }] : []),
-        ...(pastContext ? [{ role: "system" as const, content: pastContext }] : []),
-        { role: "user", content: userMessage },
-      ],
-    });
-
-    const usage = completion.usage;
-    recordAiUsage({ userId, model: "gpt-4o-mini", kind: "ai_text", usage, relatedEntityType: "quote_regeneration" });
-    const promptTokens = usage?.prompt_tokens ?? 0;
-    const completionTokens = usage?.completion_tokens ?? 0;
-    const totalTokens = usage?.total_tokens ?? 0;
-    const modelUsed = completion.model || "gpt-4o-mini";
-
-    const isMini = modelUsed.includes("mini");
-    const isGpt4 = modelUsed.includes("gpt-4o") && !isMini;
-    const pCostRate = isMini ? 0.00000015 : isGpt4 ? 0.000005 : 0.00000059;
-    const cCostRate = isMini ? 0.00000060 : isGpt4 ? 0.000015 : 0.00000079;
-    const apiCost = ((promptTokens * pCostRate) + (completionTokens * cCostRate)).toFixed(6);
-
-    const content = completion.choices[0]?.message?.content ?? "{}";
-    let aiData: {
-      titolo_riga1?: string;
-      titolo_riga2?: string;
-      numero_preventivo_data?: string;
-      cliente?: { nome?: string; indirizzo?: string };
-      descrizione_generale?: string;
-      capitoli?: Array<{
-        lettera?: string;
-        titolo?: string;
-        osservazione?: string;
-        voci?: Array<{
-          descrizione?: string;
-          um?: string;
-          quantita?: number;
-          prezzo_unitario?: number;
-          totale?: number;
-        }>;
-        subtotale?: number;
-      }>;
-      sconto?: { percentuale?: number; importo_scontato?: number } | null;
-      condizioni_pagamento?: string[];
-      subtotale?: number;
-      iva_percentuale?: number;
-      iva_valore?: number;
-      totale?: number;
-      note?: string;
-    };
-
+    // MOTORE-1: rifare un preventivo passa dallo stesso motore del preventivo nuovo.
+    let draft: EngineQuote;
     try {
-      const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-      aiData = JSON.parse(cleaned);
-    } catch {
-      req.log.error({ content }, "Failed to parse AI JSON in regenerate");
-      res.status(500).json({ error: "AI returned invalid JSON" });
+      draft = await generateQuote({
+        userId, channel: "web", rawInput: inputText, userMessage, client: currentClientData ?? null,
+        jobCity: quote.jobCity, jobProvince: quote.province, templateId: quote.templateId ?? undefined, regeneration: true, log: req.log,
+      });
+    } catch (err) {
+      if (!(err instanceof EngineError)) throw err;
+      res.status(422).json(engineErrorBody(err.code, false));
       return;
     }
 
-    // NOTE: totals are recomputed from quantita * prezzoUnitario, not trusted from
-    // the AI's own top-level fields — see the identical comment on the POST /api/quotes
-    // handler above for why (the model can echo the prompt's placeholder "0" values).
-    let capitoli: QuoteChapter[] = (aiData.capitoli ?? []).map((cap) => {
-      let capSubtotale = 0;
-      const voci = (cap.voci ?? []).map((v) => {
-        const quantita = Number(v.quantita ?? 0);
-        const prezzoUnitario = Number(v.prezzo_unitario ?? 0);
-        const totale = Number((quantita * prezzoUnitario).toFixed(2));
-        capSubtotale += totale;
-        return {
-          descrizione: v.descrizione ?? "",
-          um: v.um ?? "a.c.",
-          quantita,
-          prezzoUnitario,
-          totale,
-        };
-      });
-      return {
-        lettera: cap.lettera ?? "A",
-        titolo: cap.titolo ?? "",
-        osservazione: cap.osservazione ?? "Voce ordinaria",
-        voci,
-        subtotale: Number(capSubtotale.toFixed(2)),
-      };
-    });
-
+    let capitoli: QuoteChapter[] = draft.capitoli;
     if (quote.templateId === "arosio" || quote.templateId === "mariagrazia") {
       capitoli = await enrichVociDescrizioni(capitoli, userId);
     }
 
-    const calculatedSubtotale = Number(capitoli.reduce((sum, c) => sum + c.subtotale, 0).toFixed(2));
-
-    const scontoRaw = aiData.sconto;
-    const scontoPercentuale = scontoRaw ? Number(scontoRaw.percentuale ?? 0) : 0;
-    // Phase 67: `importoScontato` is the *discounted subtotal* everywhere the
-    // quote is rendered (PDFs, HTML, dashboard editor) — not the discount
-    // amount. Storing the amount here made a 10 % discount print as "−$9,000".
-    const discountAmount = scontoPercentuale > 0 ? Number((calculatedSubtotale * scontoPercentuale / 100).toFixed(2)) : 0;
-    const importoScontato = Number((calculatedSubtotale - discountAmount).toFixed(2));
-    const sconto: QuoteDiscount | null =
-      scontoPercentuale > 0 ? { percentuale: scontoPercentuale, importoScontato } : null;
-
-    const condizioniPagamento = aiData.condizioni_pagamento ?? quote.condizioniPagamento ?? [];
-    const subtotale = calculatedSubtotale;
-    const ivaPercentuale = resolveQuoteTaxRate(aiData.iva_percentuale, quote.province ?? (quote.clientData as QuoteClientData | null)?.province);
-    const imponibile = importoScontato;
-    const ivaValore = Number((imponibile * ivaPercentuale / 100).toFixed(2));
-    const totale = Number((imponibile + ivaValore).toFixed(2));
-
-    const resolvedClientData: QuoteClientData = keepClientData && currentClientData?.nome
-      ? currentClientData
-      : { nome: aiData.cliente?.nome ?? "", indirizzo: aiData.cliente?.indirizzo ?? "" };
+    const resolvedClientData: QuoteClientData = keepClientData && currentClientData?.nome ? currentClientData : draft.cliente;
 
     const [updated] = await db
       .update(quotesTable)
       .set({
         rawInput: inputText,
         clientData: resolvedClientData,
-        descrizioneGenerale: aiData.descrizione_generale ?? "",
+        descrizioneGenerale: draft.descrizioneGenerale,
         items: [],
         capitoli,
-        sconto,
-        condizioniPagamento,
-        titoloPreventivoRiga1: aiData.titolo_riga1 ?? quote.titoloPreventivoRiga1,
-        titoloPreventivoRiga2: aiData.titolo_riga2 ?? "",
+        sconto: draft.sconto,
+        condizioniPagamento: draft.condizioniPagamento,
+        titoloPreventivoRiga1: draft.titoloRiga1,
+        titoloPreventivoRiga2: draft.titoloRiga2,
         numeroPreventivoData: quote.numeroPreventivoData,
-        subtotale: subtotale.toFixed(2),
-        ivaPercentuale: ivaPercentuale.toFixed(3),
-        ivaValore: ivaValore.toFixed(2),
-        totale: totale.toFixed(2),
-        note: aiData.note ?? quote.note,
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        modelUsed,
-        apiCost,
+        subtotale: draft.subtotale.toFixed(2),
+        ivaPercentuale: draft.ivaPercentuale.toFixed(3),
+        ivaValore: draft.ivaValore.toFixed(2),
+        totale: draft.totale.toFixed(2),
+        note: draft.note,
+        promptTokens: draft.usage.promptTokens,
+        completionTokens: draft.usage.completionTokens,
+        totalTokens: draft.usage.totalTokens,
+        modelUsed: draft.usage.model,
+        apiCost: draft.usage.apiCost.toFixed(6),
       })
       .where(eq(quotesTable.id, id))
       .returning();
 
     // DATI-1: la rigenerazione è una proposta nuova; da qui vale questa.
-    await saveAiOriginal({ quoteId: id, userId, kind: "ia", channel: updated!.source ?? "web", model: modelUsed, context: { regenerated: true, catalogItems: catalogItems.length }, capitoli });
+    await saveAiOriginal({ quoteId: id, userId, kind: "ia", channel: updated!.source ?? "web", model: draft.usage.model, context: { ...draft.context, regenerated: true }, capitoli: withSources(capitoli, draft.original) });
 
     res.json(serializeQuote(updated!));
   } catch (err) {

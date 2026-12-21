@@ -17,7 +17,8 @@ import {
   db, quotesTable, quoteAiOriginalsTable, priceObservationsTable, priceCatalogItemsTable, businessProfilesTable,
   readQuoteClientData, normalizeProvince, regioneDiProvincia,
   type QuoteChapter, type QuoteClientData, type QuoteItem,
-  type AiOriginalKind, type AiOriginalContext, type PriceOrigin, type PriceOutcome, type PlaceSource, type SizeBand,
+  type AiOriginalKind, type AiOriginalContext, type AiOriginalChapter, type PriceOrigin, type PriceOutcome, type PriceSource, type PlaceSource, type SizeBand,
+  PRICE_SOURCES,
 } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
 import { nameTokens, matchScore, normalizeUnit } from "./priceCheck.js";
@@ -41,6 +42,10 @@ export type FlatLine = {
   unit: string;
   quantity: number;
   unitPrice: number;
+  /** MOTORE-1, solo nelle voci di un originale: da dove il motore ha preso il prezzo. */
+  source?: PriceSource;
+  /** Il prezzo è stato piegato per arrivare a un totale chiesto. */
+  scaled?: boolean;
 };
 
 const num = (v: unknown): number => {
@@ -63,7 +68,12 @@ export function flattenLines(capitoli: unknown, items?: unknown): FlatLine[] {
         const unitPrice = num(v?.prezzoUnitario);
         if (!(unitPrice > 0)) return;
         const unitRaw = str(v?.um).trim();
-        out.push({ chapterIndex, lineIndex, chapterTitle: str(cap?.titolo).trim(), description: str(v?.descrizione).trim(), unitRaw, unit: normalizeUnit(unitRaw), quantity: num(v?.quantita), unitPrice });
+        const fonte = (v as { fonte?: unknown } | null)?.fonte;
+        const source = (PRICE_SOURCES as readonly unknown[]).includes(fonte) ? (fonte as PriceSource) : undefined;
+        out.push({
+          chapterIndex, lineIndex, chapterTitle: str(cap?.titolo).trim(), description: str(v?.descrizione).trim(), unitRaw, unit: normalizeUnit(unitRaw), quantity: num(v?.quantita), unitPrice,
+          ...(source ? { source } : null), ...((v as { scalato?: unknown } | null)?.scalato === true ? { scaled: true } : null),
+        });
       });
     });
   }
@@ -164,6 +174,26 @@ export function amountsInRequest(text: string | null | undefined): number[] {
 }
 
 export type CatalogPrice = { name: string; unit: string | null; unitPrice: number };
+
+/**
+ * Una proposta lasciata com'era: da dove l'aveva presa il motore (MOTORE-1). Senza la fonte
+ * (preventivi generati prima) resta la regola di DATI-1: dettata se il prezzo era nella richiesta,
+ * altrimenti stima dell'IA. Un prezzo piegato per arrivare a un totale non è più quello della fonte.
+ */
+function untouchedOrigin(o: FlatLine, dictated: boolean): PriceOrigin {
+  if (o.scaled) return "ai";
+  switch (o.source) {
+    case "dettato": return "dettato";
+    case "listino": return "listino";
+    case "storico": return "storico";
+    case "prezzario": return "prezzario";
+    case "zona": return "zona";
+    case "documento": return "documento";
+    case "ia":
+    case "stima": return "ai";
+    default: return dictated ? "dettato" : "ai";
+  }
+}
 export type ClassifiedLine = FlatLine & { origin: PriceOrigin; proposedUnitPrice: number | null };
 
 /**
@@ -195,9 +225,10 @@ export function classifyLines(
     if (!o) return { ...f, origin: "manuale", proposedUnitPrice: null };
     const untouched = samePrice(f.unitPrice, o.unitPrice);
     // Il prezzo di un documento dell'impresa è già suo: se lo cambia, resta un prezzo scritto da lei.
-    if (original.kind === "documento") return { ...f, origin: untouched ? "documento" : "manuale", proposedUnitPrice };
+    // (Una voce del computo senza prezzo l'ha prezzata il motore: segue la regola delle proposte.)
+    if (original.kind === "documento" && (!o.source || o.source === "documento")) return { ...f, origin: untouched ? "documento" : "manuale", proposedUnitPrice };
     if (!untouched) return { ...f, origin: "ai_corretta", proposedUnitPrice };
-    return { ...f, origin: wasDictated(f.unitPrice) ? "dettato" : "ai", proposedUnitPrice };
+    return { ...f, origin: untouchedOrigin(o, wasDictated(f.unitPrice)), proposedUnitPrice };
   });
 }
 
@@ -279,7 +310,7 @@ export async function saveAiOriginal(p: {
   channel?: string | null;
   model?: string | null;
   context?: AiOriginalContext;
-  capitoli: QuoteChapter[] | null | undefined;
+  capitoli: AiOriginalChapter[] | QuoteChapter[] | null | undefined;
 }): Promise<void> {
   try {
     const capitoli = Array.isArray(p.capitoli) ? p.capitoli : [];
@@ -309,7 +340,7 @@ export async function renameAiOriginalLines(quoteId: string, before: QuoteChapte
   try {
     const [original] = await db.select().from(quoteAiOriginalsTable).where(eq(quoteAiOriginalsTable.quoteId, quoteId)).orderBy(desc(quoteAiOriginalsTable.createdAt)).limit(1);
     if (!original) return;
-    const capitoli = structuredClone(original.capitoli) as QuoteChapter[];
+    const capitoli = structuredClone(original.capitoli);
     const beforeLines = flattenLines(before);
     const originalLines = flattenLines(capitoli);
     const match = matchLines(beforeLines, originalLines);

@@ -70,20 +70,3 @@ export async function usaCredito(userId: string): Promise<boolean> {
     .returning({ id: businessProfilesTable.userId });
   return rows.length > 0;
 }
-
-/** I vecchi preventivi caricati, come riferimento di prezzo per l'IA. */
-export function buildImportedPricesContext(quotes: { items: unknown }[]): string {
-  const voci = new Map<string, string>();
-  for (const q of quotes) {
-    if (!Array.isArray(q.items)) continue;
-    for (const it of q.items as { descrizione?: string; unita?: string; prezzoUnitario?: number | string }[]) {
-      const prezzo = Number(it.prezzoUnitario);
-      const nome = it.descrizione?.trim();
-      if (!nome || !(prezzo > 0)) continue;
-      const chiave = nome.toLowerCase();
-      if (!voci.has(chiave) && voci.size < 60) voci.set(chiave, `- ${nome.slice(0, 90)} (${it.unita ?? "pz"}): ${prezzo}€/unità`);
-    }
-  }
-  if (voci.size === 0) return "";
-  return `PREZZI DEI VECCHI PREVENTIVI DI QUESTA IMPRESA (caricati da lei: per lavori simili parti da questi prezzi, più affidabili delle medie di mercato; il listino, se c'è, viene prima):\n${[...voci.values()].join("\n")}`;
-}

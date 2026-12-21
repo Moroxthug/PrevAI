@@ -679,12 +679,12 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 277 | GET | `/api/public/config` | none | — | configLimiter | none | — | n/a | — | — | — |
-| 326 | POST | `/api/public/quotes` | none | — | quoteIpLimiter, quoteApiKeyLimiter | zod | — | n/a | — | — | — |
-| 604 | GET | `/api/public/quotes/:id` | none | — | quoteViewLimiter | none | — | n/a | — | db-lookup | — |
-| 643 | POST | `/api/public/quotes/:id/accept` | none | — | quoteAcceptLimiter | manual | — | n/a | — | db-lookup | — |
-| 743 | POST | `/api/public/quotes/:id/decline` | none | — | quoteAcceptLimiter | zod | — | n/a | — | db-lookup | — |
-| 796 | GET | `/api/public/quotes/:id/incentives` | none | — | quoteViewLimiter | none | — | n/a | — | db-lookup | — |
+| 221 | GET | `/api/public/config` | none | — | configLimiter | none | — | n/a | — | — | — |
+| 270 | POST | `/api/public/quotes` | none | — | quoteIpLimiter, quoteApiKeyLimiter | manual | — | n/a | — | — | — |
+| 459 | GET | `/api/public/quotes/:id` | none | — | quoteViewLimiter | none | — | n/a | — | db-lookup | — |
+| 498 | POST | `/api/public/quotes/:id/accept` | none | — | quoteAcceptLimiter | manual | — | n/a | — | db-lookup | — |
+| 598 | POST | `/api/public/quotes/:id/decline` | none | — | quoteAcceptLimiter | zod | — | n/a | — | db-lookup | — |
+| 651 | GET | `/api/public/quotes/:id/incentives` | none | — | quoteViewLimiter | none | — | n/a | — | db-lookup | — |
 
 ## artifacts/api-server/src/routes/public-reviews.ts
 
@@ -748,33 +748,33 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 197 | GET | `/api/quotes/stats` | session | — | — | none | — | n/a | — | — | — |
-| 265 | GET | `/api/quotes` | session | — | — | none | — | n/a | quotes:ok | — | — |
-| 406 | POST | `/api/quotes` | session | quotes:edit | aiCallLimiter | zod | — | n/a | — | — | — |
-| 1136 | GET | `/api/quotes/:id` | session | — | — | zod | — | predicate | — | — | — |
-| 1170 | GET | `/api/quotes/:id/variants` | session | — | — | none | — | post-check | — | — | — |
-| 1199 | POST | `/api/quotes/:id/variants` | session | quotes:edit | — | manual | — | post-check | — | — | — |
-| 1259 | PUT | `/api/quotes/:id/variants/:variantId` | session | quotes:edit | — | manual | — | post-check | — | — | — |
-| 1330 | GET | `/api/quotes/:id/price-check` | session | — | — | none | — | post-check | — | — | — |
-| 1346 | POST | `/api/quotes/:id/reprice` | session | quotes:edit | — | zod | — | post-check | — | — | — |
-| 1384 | DELETE | `/api/quotes/:id/variants/:variantId` | session | quotes:edit | — | none | — | post-check | — | — | — |
-| 1430 | PUT | `/api/quotes/:id` | session | quotes:edit | — | zod | plan-check | predicate | — | — | — |
-| 1573 | DELETE | `/api/quotes/:id` | session | quotes:full | — | zod | — | post-check | — | — | — |
-| 1601 | GET | `/api/quotes/:id/versions` | session | quotes:view | — | zod | — | post-check | — | — | — |
-| 1620 | POST | `/api/quotes/:id/mark-won` | session | quotes:edit | — | zod | — | post-check | — | — | — |
-| 1657 | POST | `/api/quotes/:id/archive` | session | quotes:full | — | zod | — | post-check | — | — | — |
-| 1677 | POST | `/api/quotes/:id/restore` | session | quotes:full | — | zod | — | post-check | — | — | — |
-| 1697 | POST | `/api/quotes/:id/generate-pdf` | session | quotes:edit | — | zod | — | predicate | — | — | — |
-| 1766 | POST | `/api/quotes/:id/send-pdf-email` | session | quotes:edit | — | manual | — | helper | — | — | — |
-| 1790 | GET | `/api/quotes/:id/public-link` | session | — | — | none | — | helper | — | — | — |
-| 1803 | POST | `/api/quotes/:id/public-link` | session | quotes:edit | — | none | — | helper | — | — | — |
-| 1820 | DELETE | `/api/quotes/:id/public-link` | session | quotes:edit | — | none | — | predicate | — | db-lookup | — |
-| 1838 | POST | `/api/quotes/:id/duplicate` | session | quotes:edit | — | none | — | post-check | — | — | — |
-| 1901 | POST | `/api/quotes/:id/regenerate` | session | quotes:edit | aiCallLimiter | zod | — | predicate | — | — | — |
-| 2122 | POST | `/api/quotes/:id/upgrade-to-capitolato` | session | quotes:edit | aiCallLimiter | zod | plan-check | predicate | — | — | — |
-| 2239 | POST | `/api/quotes/:id/generate-pdf-pro` | session | quotes:edit | — | none | plan-check | predicate | — | — | — |
-| 2290 | POST | `/api/quotes/manual` | session | quotes:edit | — | manual | — | n/a | — | — | — |
-| 2306 | POST | `/api/quotes/suggest-item-description` | session | quotes:edit | aiCallLimiter | manual | — | n/a | — | — | — |
+| 193 | GET | `/api/quotes/stats` | session | — | — | none | — | n/a | — | — | — |
+| 261 | GET | `/api/quotes` | session | — | — | none | — | n/a | quotes:ok | — | — |
+| 335 | POST | `/api/quotes` | session | quotes:edit | aiCallLimiter | zod | — | n/a | — | — | — |
+| 681 | GET | `/api/quotes/:id` | session | — | — | zod | — | predicate | — | — | — |
+| 715 | GET | `/api/quotes/:id/variants` | session | — | — | none | — | post-check | — | — | — |
+| 744 | POST | `/api/quotes/:id/variants` | session | quotes:edit | — | manual | — | post-check | — | — | — |
+| 804 | PUT | `/api/quotes/:id/variants/:variantId` | session | quotes:edit | — | manual | — | post-check | — | — | — |
+| 875 | GET | `/api/quotes/:id/price-check` | session | — | — | none | — | post-check | — | — | — |
+| 891 | POST | `/api/quotes/:id/reprice` | session | quotes:edit | — | zod | — | post-check | — | — | — |
+| 929 | DELETE | `/api/quotes/:id/variants/:variantId` | session | quotes:edit | — | none | — | post-check | — | — | — |
+| 975 | PUT | `/api/quotes/:id` | session | quotes:edit | — | zod | plan-check | predicate | — | — | — |
+| 1118 | DELETE | `/api/quotes/:id` | session | quotes:full | — | zod | — | post-check | — | — | — |
+| 1146 | GET | `/api/quotes/:id/versions` | session | quotes:view | — | zod | — | post-check | — | — | — |
+| 1165 | POST | `/api/quotes/:id/mark-won` | session | quotes:edit | — | zod | — | post-check | — | — | — |
+| 1202 | POST | `/api/quotes/:id/archive` | session | quotes:full | — | zod | — | post-check | — | — | — |
+| 1222 | POST | `/api/quotes/:id/restore` | session | quotes:full | — | zod | — | post-check | — | — | — |
+| 1242 | POST | `/api/quotes/:id/generate-pdf` | session | quotes:edit | — | zod | — | predicate | — | — | — |
+| 1311 | POST | `/api/quotes/:id/send-pdf-email` | session | quotes:edit | — | manual | — | helper | — | — | — |
+| 1335 | GET | `/api/quotes/:id/public-link` | session | — | — | none | — | helper | — | — | — |
+| 1348 | POST | `/api/quotes/:id/public-link` | session | quotes:edit | — | none | — | helper | — | — | — |
+| 1365 | DELETE | `/api/quotes/:id/public-link` | session | quotes:edit | — | none | — | predicate | — | db-lookup | — |
+| 1383 | POST | `/api/quotes/:id/duplicate` | session | quotes:edit | — | none | — | post-check | — | — | — |
+| 1446 | POST | `/api/quotes/:id/regenerate` | session | quotes:edit | aiCallLimiter | zod | — | post-check | — | — | — |
+| 1544 | POST | `/api/quotes/:id/upgrade-to-capitolato` | session | quotes:edit | aiCallLimiter | zod | plan-check | predicate | — | — | — |
+| 1661 | POST | `/api/quotes/:id/generate-pdf-pro` | session | quotes:edit | — | none | plan-check | predicate | — | — | — |
+| 1712 | POST | `/api/quotes/manual` | session | quotes:edit | — | manual | — | n/a | — | — | — |
+| 1728 | POST | `/api/quotes/suggest-item-description` | session | quotes:edit | aiCallLimiter | manual | — | n/a | — | — | — |
 
 ## artifacts/api-server/src/routes/richieste-impresa.ts
 

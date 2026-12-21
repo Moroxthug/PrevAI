@@ -8,7 +8,7 @@
 // dell'ultimo acquisto. Qui solo l'abbinamento e i conti puri; le rotte in
 // routes/quotes.ts caricano le righe e scrivono.
 import { db, priceCatalogItemsTable, priceIntelligenceTable, quotesTable, type QuoteChapter } from "@workspace/db";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 
 /** Una voce è segnalata quando il riferimento si discosta da quello preventivato almeno di tanto. */
 const PRICE_CHECK_THRESHOLD_PCT = 5;
@@ -53,8 +53,8 @@ const UNIT_ALIASES: Record<string, string> = {
   ml: "ml", m: "ml", metrolineare: "ml", metrilineari: "ml", mt: "ml",
   h: "h", hr: "h", ora: "h", ore: "h",
   gg: "gg", giorno: "gg", giorni: "gg", gior: "gg",
-  cad: "cad", n: "cad", nr: "cad", pz: "cad", pezzo: "cad", pezzi: "cad", cadauno: "cad", cadauna: "cad", unita: "cad",
-  corpo: "corpo", acorpo: "corpo", forfait: "corpo", forfettario: "corpo", cp: "corpo",
+  cad: "cad", n: "cad", nr: "cad", pz: "cad", pezzo: "cad", pezzi: "cad", cadauno: "cad", cadauna: "cad", unita: "cad", punto: "cad", punti: "cad", num: "cad",
+  corpo: "corpo", acorpo: "corpo", ac: "corpo", forfait: "corpo", forfettario: "corpo", cp: "corpo",
   kg: "kg", q: "q", t: "t", ton: "t", tonnellata: "t",
   l: "l", lt: "l", litro: "l", litri: "l",
   sacco: "sacco", sacchi: "sacco", sc: "sacco", conf: "conf", confezione: "conf", cf: "conf",
@@ -227,7 +227,12 @@ export function historyReferences(pastChapters: QuoteChapter[][]): PriceReferenc
   return out;
 }
 
-/** I riferimenti dell'impresa: voci del listino, prezzi imparati dagli scontrini e storico dei preventivi passati (esclusi quello in esame e le bozze). */
+/**
+ * I riferimenti dell'impresa: voci del listino, prezzi imparati dagli scontrini e storico dei
+ * preventivi passati, escluso quello in esame. Nello storico entrano solo i preventivi usciti
+ * (inviati, scaricati, aperti dal cliente, accettati, rifiutati, importati): una bozza mai inviata
+ * porta ancora i numeri dell'IA, e "sbloccato" da solo non vuol dire inviato (MOTORE-1).
+ */
 export async function loadPriceReferences(userId: string, excludeQuoteId: string): Promise<PriceReference[]> {
   const [catalog, learned, past] = await Promise.all([
     db.select({ id: priceCatalogItemsTable.id, nome: priceCatalogItemsTable.nome, um: priceCatalogItemsTable.um, prezzo: priceCatalogItemsTable.prezzoUnitario }).from(priceCatalogItemsTable).where(eq(priceCatalogItemsTable.userId, userId)),
@@ -240,7 +245,10 @@ export async function loadPriceReferences(userId: string, excludeQuoteId: string
     db
       .select({ capitoli: quotesTable.capitoli })
       .from(quotesTable)
-      .where(and(eq(quotesTable.userId, userId), ne(quotesTable.id, excludeQuoteId), ne(quotesTable.status, "draft")))
+      .where(and(
+        eq(quotesTable.userId, userId), ne(quotesTable.id, excludeQuoteId),
+        sql`(${quotesTable.sentAt} is not null or ${quotesTable.pdfDownloadedAt} is not null or ${quotesTable.firstViewedAt} is not null or ${quotesTable.acceptedAt} is not null or ${quotesTable.declinedAt} is not null or ${quotesTable.status} = 'accepted' or ${quotesTable.source} = 'import')`,
+      ))
       .orderBy(desc(quotesTable.createdAt))
       .limit(HISTORY_QUOTES),
   ]);

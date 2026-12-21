@@ -44,7 +44,7 @@ export async function executeApp8c(proposal: AssistantProposal, who: Who, ip: st
     case "draft_quote": {
       if (await quoteQuotaExceeded(userId)) throw new App8cError("Hai finito i preventivi del mese previsti dal piano.", "QUOTA_EXCEEDED", 429);
       const name = String(p.clientName ?? "").trim();
-      const data = await buildQuoteFromAI({ userId, rawInput: String(p.rawInput), log: logger, clientData: name ? { nome: name, indirizzo: String(p.clientAddress ?? "") } : undefined });
+      const data = await buildQuoteFromAI({ userId, rawInput: String(p.rawInput), log: logger, channel: "assistant", clientData: name ? { nome: name, indirizzo: String(p.clientAddress ?? "") } : undefined });
       const email = String(p.clientEmail ?? "").trim();
       const phone = String(p.clientPhone ?? "").trim();
       if (email || phone) data.clientData = { ...data.clientData, ...(email ? { email } : {}), ...(phone ? { phone } : {}) };

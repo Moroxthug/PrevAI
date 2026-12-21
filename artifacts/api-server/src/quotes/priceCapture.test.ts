@@ -153,3 +153,33 @@ test("priceCapture — una bozza non dice niente; il resto ha un esito", () => {
   assert.equal(quoteOutcome({ ...base, sentAt: now, declinedAt: now }), "rifiutato");
   assert.equal(quoteOutcome({ ...base, status: "accepted", declinedAt: now }), "accettato");
 });
+
+// ── MOTORE-1 (riga 90): l'originale dice da dove il motore ha preso ogni prezzo ──
+
+test("priceCapture — una proposta lasciata com'era porta la fonte da cui l'ha presa il motore", () => {
+  const voce = (descrizione: string, prezzoUnitario: number, extra: Record<string, unknown> = {}) => ({ descrizione, um: "mq", quantita: 10, prezzoUnitario, totale: 10 * prezzoUnitario, ...extra });
+  const original = flattenLines([{ lettera: "A", titolo: "Opere", subtotale: 0, voci: [
+    voce("Posa gres", 38, { fonte: "dettato" }),
+    voce("Tinteggiatura pareti", 9.5, { fonte: "listino" }),
+    voce("Demolizione pavimento", 26, { fonte: "storico" }),
+    voce("Massetto sabbia e cemento", 19.71, { fonte: "prezzario" }),
+    voce("Rasatura armata", 27, { fonte: "ia", daControllare: true }),
+    voce("Controsoffitto", 35, { fonte: "stima" }),
+    voce("Intonaco civile", 30, { fonte: "prezzario", scalato: true }),
+    voce("Battiscopa", 11, { fonte: "prezzario" }),
+  ] }]);
+  assert.deepEqual(original.map((l) => l.source), ["dettato", "listino", "storico", "prezzario", "ia", "stima", "prezzario", "prezzario"]);
+  assert.equal(original[6]?.scaled, true);
+
+  const final = original.map((l) => ({ ...l, unitPrice: l.description === "Battiscopa" ? 14 : l.unitPrice }));
+  const origins = classifyLines(final, { kind: "ia", lines: original }, [], "sconosciuta").map((l) => l.origin);
+  // Un prezzo piegato per arrivare a un totale non è più quello della fonte; uno cambiato dall'impresa è una correzione.
+  assert.deepEqual(origins, ["dettato", "listino", "storico", "prezzario", "ai", "ai", "ai", "ai_corretta"]);
+});
+
+test("priceCapture — in un computo dell'impresa le voci prezzate dal motore non sono prezzi del documento", () => {
+  const voce = (descrizione: string, prezzoUnitario: number, fonte: string) => ({ descrizione, um: "mq", quantita: 10, prezzoUnitario, totale: 10 * prezzoUnitario, fonte });
+  const original = flattenLines([{ lettera: "A", titolo: "Opere", subtotale: 0, voci: [voce("Rasatura pareti", 13.5, "documento"), voce("Tinteggiatura soffitti", 9.5, "storico"), voce("Controsoffitto", 35, "stima"), voce("Zoccolino", 8, "stima")] }]);
+  const final = original.map((l) => ({ ...l, unitPrice: l.description === "Zoccolino" ? 10 : l.unitPrice }));
+  assert.deepEqual(classifyLines(final, { kind: "documento", lines: original }, [], "sconosciuta").map((l) => l.origin), ["documento", "storico", "ai", "ai_corretta"]);
+});

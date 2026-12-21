@@ -4,18 +4,15 @@ import { db, quotesTable, quoteVariantsTable, businessProfilesTable, priceCatalo
 import { and, eq, or, isNull } from "drizzle-orm";
 import { inferInterventionCategories, matchIncentivesForQuote } from "../incentives/matching.js";
 import { ensureDefaultIncentives } from "../incentives/seed.js";
-import { openai } from "@workspace/integrations-openai-ai-server";
-import { AI_PROMPT as BASE_AI_PROMPT, REGIONAL_PRICING_GUIDANCE, DESCRIPTION_QUALITY_GUIDANCE, type AiQuoteData } from "../lib/generateQuoteFromText.js";
+import { generateQuote, EngineError, type EngineQuote } from "../quotes/engine/index.js";
 import { generateNumeroPreventivo } from "../lib/quoteNumber.js";
 import { logger } from "../lib/logger.js";
-import type { QuoteChapter, QuoteClientData, QuoteDiscount } from "@workspace/db";
+import type { QuoteClientData, QuoteDiscount } from "@workspace/db";
 import { sendWidgetLeadNotification, sendWidgetClientConfirmationEmail } from "../lib/email.js";
 import { ipRateLimiter, widgetKeySoftLimiter } from "../lib/rateLimit.js";
 import { aiBudgetExceeded } from "../lib/aiBudget.js";
-import { recordAiUsage } from "../lib/usage.js";
 import { raiseAutomation } from "../lib/automation.js";
 import { linkQuoteToClient } from "../lib/clients.js";
-import { resolveQuoteTaxRate } from "../lib/tax.js";
 import { FOLLOWUP_CADENCE_DAYS } from "../lib/leadMessaging.js";
 import { quoteProvenance } from "../quotes/pdf.js";
 import { noteQuoteViewed } from "../quotes/viewed.js";
@@ -220,59 +217,6 @@ async function saveWidgetRequestWithoutEstimate(profile: typeof businessProfiles
   }
 }
 
-// Helper in-memory semantic search for listino prices
-function findRelevantCatalogItems(
-  input: string,
-  catalog: Array<typeof priceCatalogItemsTable.$inferSelect>,
-  limit = 20
-): Array<typeof priceCatalogItemsTable.$inferSelect> {
-  if (catalog.length <= limit) return catalog;
-
-  const words = input.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-  if (words.length === 0) return catalog.slice(0, limit);
-
-  const scored = catalog.map(item => {
-    const nameLower = item.nome.toLowerCase();
-    const catLower = (item.categoria || "").toLowerCase();
-    const noteLower = (item.note || "").toLowerCase();
-
-    let score = 0;
-    for (const word of words) {
-      if (nameLower.includes(word)) score += 3;
-      if (catLower.includes(word)) score += 1.5;
-      if (noteLower.includes(word)) score += 0.5;
-    }
-    return { item, score };
-  });
-
-  const filtered = scored
-    .filter(s => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(s => s.item);
-
-  if (filtered.length < limit) {
-    const addedIds = new Set(filtered.map(f => f.id));
-    for (const item of catalog) {
-      if (filtered.length >= limit) break;
-      if (!addedIds.has(item.id)) {
-        filtered.push(item);
-        addedIds.add(item.id);
-      }
-    }
-  }
-
-  return filtered.slice(0, limit);
-}
-
-// Widget pubblico: prompt unificato + vincoli specifici (niente dati cliente inventati, nota fissa).
-const AI_PROMPT = `${BASE_AI_PROMPT}
-
-REGOLE AGGIUNTIVE PER IL WIDGET PUBBLICO:
-- Il richiedente è un potenziale cliente che compila il modulo sul sito dell'impresa: NON inventare nome o indirizzo del cliente, lascia i campi "cliente" vuoti.
-- Se non sono indicati luogo o misure, resta su prezzi medi nazionali e quantità prudenziali.
-- condizioni_pagamento: restituisci un array vuoto (le condizioni le imposta l'impresa).
-- note: "Preventivo indicativo generato tramite widget — soggetto a sopralluogo e conferma dell'impresa."`;
-
 // GET /api/public/config (authenticated with x-api-key or apiKey query param)
 router.get("/public/config", configLimiter, async (req, res) => {
   try {
@@ -373,113 +317,24 @@ router.post("/public/quotes", quoteIpLimiter, quoteApiKeyLimiter, async (req, re
       return;
     }
 
-    // Load the company's price list to run the RAG filter
-    const catalogItems = await db
-      .select()
-      .from(priceCatalogItemsTable)
-      .where(eq(priceCatalogItemsTable.userId, userId))
-      .orderBy(priceCatalogItemsTable.categoria, priceCatalogItemsTable.nome);
-
-    const relevantCatalogItems = findRelevantCatalogItems(rawInput, catalogItems, 20);
-    const catalogContext = relevantCatalogItems.length > 0
-      ? `LISTINO PREZZI PERSONALIZZATO DELL'UTENTE (usa questi prezzi come riferimento PRIORITARIO):
-${relevantCatalogItems
-  .map(item => `  - ${item.nome} (${item.um}): ${Number(item.prezzoUnitario).toFixed(2)}€/unità${item.categoria ? ` [${item.categoria}]` : ""}`)
-  .join("\n")}`
-      : "";
-
-    // Property measurements
-    let misureContext = "";
-    if (misure && typeof misure === "object" && Object.keys(misure).length > 0) {
-      misureContext = `MISURE E DIMENSIONI DELL'IMMOBILE:
-${Object.entries(misure)
-  .map(([key, val]) => `  - ${key}: ${val}`)
-  .join("\n")}
-Usa queste misure esatte per calcolare matematicamente le quantità.`;
-    }
-
-    // Location context (city/province the widget visitor provided) so the AI can price by zone
-    const locationContext = clientData?.city || clientData?.province
-      ? `LUOGO DEL CANTIERE: ${[clientData?.city, clientData?.province ? `(${clientData.province})` : ""].filter(Boolean).join(" ")}`
-      : "";
-
-    // Call OpenAI
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      max_completion_tokens: 4096,
-      temperature: 0.3,
-      messages: [
-        { role: "system", content: AI_PROMPT },
-        { role: "system", content: REGIONAL_PRICING_GUIDANCE },
-        { role: "system", content: DESCRIPTION_QUALITY_GUIDANCE },
-        ...(catalogContext ? [{ role: "system" as const, content: catalogContext }] : []),
-        ...(misureContext ? [{ role: "system" as const, content: misureContext }] : []),
-        ...(locationContext ? [{ role: "system" as const, content: locationContext }] : []),
-        { role: "user", content: rawInput },
-      ],
-    });
-
-    const usage = completion.usage;
-    recordAiUsage({ userId, model: "gpt-4o-mini", kind: "ai_text", usage, relatedEntityType: "widget_quote" });
-    const promptTokens = usage?.prompt_tokens ?? 0;
-    const completionTokens = usage?.completion_tokens ?? 0;
-    const totalTokens = usage?.total_tokens ?? 0;
-    const modelUsed = completion.model || "gpt-4o-mini";
-
-    const isMini = modelUsed.includes("mini");
-    const isGpt4 = modelUsed.includes("gpt-4o") && !isMini;
-    const pCostRate = isMini ? 0.00000015 : isGpt4 ? 0.000005 : 0.00000059;
-    const cCostRate = isMini ? 0.00000060 : isGpt4 ? 0.000015 : 0.00000079;
-    const apiCost = ((promptTokens * pCostRate) + (completionTokens * cCostRate)).toFixed(6);
-
-    const content = completion.choices[0]?.message?.content ?? "{}";
-    let aiData: AiQuoteData = {};
+    // MOTORE-1: la stima del widget esce dallo stesso motore del sito, con il listino e lo storico
+    // dell'impresa. Chi scrive è un possibile cliente: i prezzi e gli sconti che chiede non contano.
+    let draft: EngineQuote;
     try {
-      const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-      aiData = JSON.parse(cleaned);
-    } catch {
-      logger.error({ content }, "Failed to parse public API quote JSON");
-      res.status(422).json({ error: "The AI could not structure the quote. Try again with a different description." });
+      draft = await generateQuote({
+        userId, channel: "widget", rawInput, misure, log: logger,
+        client: clientData ? { nome: clientData.nome ?? "", indirizzo: clientData.indirizzo ?? "", city: clientData.city, postalCode: clientData.postalCode, province: clientData.province } : null,
+      });
+    } catch (err) {
+      if (!(err instanceof EngineError)) throw err;
+      res.status(422).json({ error: "The AI could not structure the quote. Try again with a different description.", code: err.code });
       return;
     }
-
-    // Chapters/totals are recomputed from quantita * prezzoUnitario rather than
-    // trusted from the AI's own top-level fields, which can echo the prompt's
-    // placeholder "0" values even when the per-item numbers are correct.
-    let calculatedSubtotale = 0;
-    const capitoli: QuoteChapter[] = (aiData.capitoli ?? []).map((cap) => {
-      let capSubtotale = 0;
-      const voci = (cap.voci ?? []).map((v) => {
-        const quantita = Number(v.quantita ?? 0);
-        const prezzoUnitario = Number(v.prezzo_unitario ?? 0);
-        const totale = Number((quantita * prezzoUnitario).toFixed(2));
-        capSubtotale += totale;
-        return {
-          descrizione: v.descrizione ?? "",
-          um: v.um ?? "a.c.",
-          quantita,
-          prezzoUnitario,
-          totale,
-        };
-      });
-      calculatedSubtotale += capSubtotale;
-      return {
-        lettera: cap.lettera ?? "A",
-        titolo: cap.titolo ?? "",
-        osservazione: cap.osservazione ?? "Voce ordinaria",
-        voci,
-        subtotale: Number(capSubtotale.toFixed(2)),
-      };
-    });
-
-    const subtotale = Number(calculatedSubtotale.toFixed(2));
-    const ivaPercentuale = resolveQuoteTaxRate(aiData.iva_percentuale, profile.province);
-    const ivaValore = Number((subtotale * ivaPercentuale / 100).toFixed(2));
-    const totale = Number((subtotale + ivaValore).toFixed(2));
+    const { capitoli, subtotale, ivaPercentuale, ivaValore, totale } = draft;
 
     const resolvedClientData: QuoteClientData = {
-      nome: clientData?.nome || aiData.cliente?.nome || "Lead Widget",
-      indirizzo: clientData?.indirizzo || aiData.cliente?.indirizzo || "",
+      nome: clientData?.nome || "Lead Widget",
+      indirizzo: clientData?.indirizzo || "",
       email: clientData?.email,
       phone: clientData?.phone,
       city: clientData?.city,
@@ -505,32 +360,32 @@ Usa queste misure esatte per calcolare matematicamente le quantità.`;
           email: profile.email ?? undefined,
           logoUrl: profile.logoUrl ?? undefined,
         },
-        descrizioneGenerale: aiData.descrizione_generale ?? "",
+        descrizioneGenerale: draft.descrizioneGenerale,
         items: [],
         capitoli,
         sconto: null,
-        condizioniPagamento: aiData.condizioni_pagamento ?? [],
-        titoloPreventivoRiga1: aiData.titolo_riga1 ?? "Analisi Economica e Computo Metrico Prezzato",
-        titoloPreventivoRiga2: aiData.titolo_riga2 ?? "",
+        condizioniPagamento: draft.condizioniPagamento,
+        titoloPreventivoRiga1: draft.titoloRiga1,
+        titoloPreventivoRiga2: draft.titoloRiga2,
         numeroPreventivoData,
         subtotale: subtotale.toFixed(2),
         ivaPercentuale: ivaPercentuale.toFixed(3),
         ivaValore: ivaValore.toFixed(2),
         totale: totale.toFixed(2),
-        note: aiData.note ?? "Quote generated via Widget",
+        note: draft.note,
         status: "draft",
         source: "widget", // Flag that it came from the widget
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        modelUsed,
-        apiCost,
+        promptTokens: draft.usage.promptTokens,
+        completionTokens: draft.usage.completionTokens,
+        totalTokens: draft.usage.totalTokens,
+        modelUsed: draft.usage.model,
+        apiCost: draft.usage.apiCost.toFixed(6),
       })
       .returning();
 
     await linkQuoteToClient(quote!, profile.province);
-    // DATI-1: la stima del widget, prima che l’impresa la riveda.
-    await saveAiOriginal({ quoteId: quote!.id, userId, kind: "ia", channel: "widget", model: modelUsed, capitoli });
+    // DATI-1: la stima del widget, prima che l’impresa la riveda. MOTORE-1: con la fonte di ogni prezzo.
+    await saveAiOriginal({ quoteId: quote!.id, userId, kind: "ia", channel: "widget", model: draft.usage.model, context: draft.context, capitoli: draft.original });
 
     await recordWidgetLead(userId, quote!, resolvedClientData, `Stima ${fmtEurCents(Math.round(totale * 100))}. Il preventivo in bozza è pronto da rivedere.`);
 

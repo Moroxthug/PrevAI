@@ -9,6 +9,38 @@ import { quotesTable, type QuoteChapter } from "./quotes";
 export const AI_ORIGINAL_KINDS = ["ia", "documento", "stima"] as const;
 export type AiOriginalKind = (typeof AI_ORIGINAL_KINDS)[number];
 
+/**
+ * MOTORE-1 (riga 90): da dove il motore ha preso il prezzo di una voce proposta. È una scala:
+ * vale la prima fonte che ha la voce.
+ *   dettato     l'impresa l'ha detto nella richiesta
+ *   listino     il listino dell'impresa
+ *   storico     quanto l'impresa ha già fatto pagare la stessa voce in preventivi usciti
+ *   zona        prezzi di zona (DATI-2: spenti finché D30 non è decisa)
+ *   prezzario   il prezzario ufficiale della regione del lavoro
+ *   ia          stima del modello: «da controllare»
+ *   documento   il computo caricato dall'impresa
+ *   stima       tabella fissa per parola chiave (computo senza prezzi): «da controllare»
+ */
+export const PRICE_SOURCES = ["dettato", "listino", "storico", "zona", "prezzario", "ia", "documento", "stima"] as const;
+export type PriceSource = (typeof PRICE_SOURCES)[number];
+
+/** Una voce dell'originale: quella del preventivo più da dove viene il suo prezzo. */
+export type AiOriginalLine = QuoteChapter["voci"][number] & {
+  fonte?: PriceSource;
+  /** La riga della fonte, come leggerla nell'editor: «Listino: Tinteggiatura pareti», «Prezzario Toscana 2027: …». */
+  riferimento?: string;
+  /** La stima del modello per la stessa voce, quando il prezzo viene da un'altra fonte. */
+  prezzoIa?: number;
+  /** Nessuna fonte dell'impresa né ufficiale: il prezzo è una stima e va guardato. */
+  daControllare?: boolean;
+  /** Il prezzo è stato piegato per arrivare al totale chiesto: non è più quello della fonte. */
+  scalato?: boolean;
+};
+export type AiOriginalChapter = Omit<QuoteChapter, "voci"> & { voci: AiOriginalLine[] };
+
+/** Un avviso dei controlli del motore (unità, totali, €/mq). Si mostra all'impresa, mai al cliente. */
+export type EngineWarning = { codice: string; testo: string; capitolo?: number; voce?: number };
+
 /** Cosa c'era intorno alla generazione: serve a pesare il dato, non a rifarla. */
 export type AiOriginalContext = {
   /** File allegati (PDF, Word, Excel) e foto. */
@@ -20,6 +52,13 @@ export type AiOriginalContext = {
   catalogItems?: number;
   /** Rigenerazione di un preventivo che esisteva già. */
   regenerated?: boolean;
+  /** MOTORE-1: versione del motore che ha prezzato le voci (manca nei preventivi di prima). */
+  motore?: number;
+  /** Quante voci ha prezzato ogni fonte. */
+  fonti?: Partial<Record<PriceSource, number>>;
+  /** Quante righe di riferimento aveva il motore per fonte. */
+  riferimenti?: { listino: number; storico: number; prezzario: number };
+  avvisi?: EngineWarning[];
 };
 
 /**
@@ -37,7 +76,7 @@ export const quoteAiOriginalsTable = pgTable("quote_ai_originals", {
   channel: text("channel"),
   model: text("model"),
   context: jsonb("context").$type<AiOriginalContext | null>(),
-  capitoli: jsonb("capitoli").$type<QuoteChapter[]>().notNull(),
+  capitoli: jsonb("capitoli").$type<AiOriginalChapter[]>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("quote_ai_originals_quote_idx").on(t.quoteId, t.createdAt),
@@ -49,13 +88,16 @@ export const quoteAiOriginalsTable = pgTable("quote_ai_originals", {
  *   manuale       scritto dall'impresa (nessuna proposta per quella voce, o preventivo compilato a mano)
  *   dettato       l'impresa l'ha detto nella richiesta («posa a 35 euro al metro») e l'IA l'ha riportato
  *   ai_corretta   proposto dal sistema e cambiato dall'impresa (proposed_unit_price tiene la proposta)
- *   ai            proposto dal sistema e lasciato com'era
+ *   ai            stima del modello lasciata com'era
+ *   storico       proposto dal motore dai preventivi usciti dell'impresa e lasciato com'era (MOTORE-1)
+ *   prezzario     proposto dal motore dal prezzario regionale e lasciato com'era (MOTORE-1)
+ *   zona          proposto dal motore dai prezzi di zona e lasciato com'era (DATI-2)
  *   listino       uguale al prezzo della stessa voce nel listino dell'impresa
  *   documento     preso dal computo caricato dall'impresa e lasciato com'era
  *   import        preventivo vecchio importato
  *   sconosciuta   preventivo generato prima di DATI-1: l'originale non c'è
  */
-export const PRICE_ORIGINS = ["manuale", "dettato", "ai_corretta", "ai", "listino", "documento", "import", "sconosciuta"] as const;
+export const PRICE_ORIGINS = ["manuale", "dettato", "ai_corretta", "ai", "storico", "prezzario", "zona", "listino", "documento", "import", "sconosciuta"] as const;
 export type PriceOrigin = (typeof PRICE_ORIGINS)[number];
 
 /** Com'è finito il preventivo. "inviato" = uscito e ancora senza risposta: mandato per email, scaricato in PDF o aperto dal cliente dal link. */
