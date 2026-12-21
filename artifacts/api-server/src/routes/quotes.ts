@@ -51,6 +51,7 @@ import { publicQuoteLink, revokePublicQuoteLink, ownedQuote } from "../quotes/pu
 import { writeAudit } from "../lib/notifications.js";
 import { raiseAutomation } from "../lib/automation.js";
 import { loadPriceReferences, priceCheckChapters, repriceChapters } from "../quotes/priceCheck.js";
+import { loadQuotePriceSources } from "../quotes/priceSources.js";
 import { z } from "zod";
 import { rejectStale } from "../lib/versioning.js";
 import { randomUUID } from "crypto";
@@ -883,6 +884,19 @@ router.get("/quotes/:id/price-check", requireAuth, async (req, res) => {
     res.json({ ...check, editable, references: refs.length });
   } catch (err) {
     req.log.error({ err }, "Error running quote price check");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/quotes/:id/price-sources — MOTORE-2: da dove viene il prezzo di ogni voce e cosa c'è da controllare. Solo per chi lavora al preventivo: non entra nel PDF né nella pagina del cliente.
+router.get("/quotes/:id/price-sources", requireAuth, requirePermission("quotes", "view"), async (req, res) => {
+  try {
+    const userId = getUserId(res);
+    const quote = await ownedQuoteForPricing(userId, req.params.id as string, res);
+    if (!quote) return;
+    res.json(await loadQuotePriceSources(quote));
+  } catch (err) {
+    req.log.error({ err }, "Error reading quote price sources");
     res.status(500).json({ error: "Internal server error" });
   }
 });

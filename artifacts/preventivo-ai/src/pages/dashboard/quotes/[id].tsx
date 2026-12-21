@@ -26,6 +26,7 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { PaymentScheduleCard } from "@/components/payment-schedule-card";
 import { QuoteContractCard } from "@/components/quote-contract-card";
 import { PriceCheckCard } from "@/components/quotes/price-check-card";
+import { PriceSourcesCard, SourceNote, liveSource, priceSourcesKey, usePriceSources } from "@/components/quotes/price-sources";
 import { jobsApi } from "@/lib/jobs-api";
 import { quoteLinkApi, copyPendingText } from "@/lib/quote-link-api";
 import { hasFeature } from "@/lib/plans";
@@ -40,6 +41,8 @@ type EditVoce = {
   um: string;
   quantita: number;
   prezzoUnitario: number;
+  /** MOTORE-2: dov'era la voce nel preventivo salvato e a che prezzo, per dire da dove viene il prezzo mentre la si modifica. Non si salva. */
+  origin?: { ci: number; vi: number; unitPrice: number };
 };
 
 type EditCapitolo = {
@@ -58,6 +61,8 @@ export default function QuoteDetail() {
   const paymentResult = searchParams.get("payment");
 
   const { data: quote, isLoading: isLoadingQuote } = useGetQuote(id || "");
+  // MOTORE-2: la fonte di ogni prezzo, finché il preventivo si può ancora modificare.
+  const priceSources = usePriceSources(id, quote?.capitoli, !!quote && !quote.pdfDownloadedAt && quote.status !== "accepted" && Array.isArray(quote.capitoli) && quote.capitoli.length > 0);
   const { data: profile, isLoading: isLoadingProfile } = useGetBusinessProfile();
   const { data: plans } = useGetPlans();
   const { data: savedClients } = useListClients();
@@ -430,6 +435,7 @@ export default function QuoteDetail() {
         setIsEditMode(false);
         initializedForId.current = null; // force re-init of edit state
         queryClient.setQueryData(getGetQuoteQueryKey(id), updatedQuote);
+        queryClient.invalidateQueries({ queryKey: priceSourcesKey(id) });
         toast({ title: t("dashboard.quoteDetail.quoteRegenerated"), description: t("dashboard.quoteDetail.quoteRegeneratedDesc") });
       },
       onError: () => {
@@ -495,15 +501,16 @@ export default function QuoteDetail() {
     setEditScontoPerc(quote.sconto?.percentuale ?? 0);
     setEditIvaPerc(quote.ivaPercentuale ?? 0);
     setEditCapitoli(
-      (quote.capitoli ?? []).map(cap => ({
+      (quote.capitoli ?? []).map((cap, ci) => ({
         lettera: cap.lettera,
         titolo: cap.titolo,
         osservazione: cap.osservazione ?? "",
-        voci: cap.voci.map(v => ({
+        voci: cap.voci.map((v, vi) => ({
           descrizione: v.descrizione,
           um: v.um,
           quantita: v.quantita,
           prezzoUnitario: v.prezzoUnitario,
+          origin: { ci, vi, unitPrice: v.prezzoUnitario },
         })),
       }))
     );
@@ -638,7 +645,7 @@ export default function QuoteDetail() {
       if (!voce.descrizione.trim() && !voce.prezzoUnitario) return;
       setEditCapitoli(prev => prev.map((cap, i) => (i !== ci ? cap : { ...cap, voci: [...cap.voci, voce] })));
     } else {
-      setEditCapitoli(prev => prev.map((cap, i) => (i !== ci ? cap : { ...cap, voci: cap.voci.map((v, j) => (j === vi ? voce : v)) })));
+      setEditCapitoli(prev => prev.map((cap, i) => (i !== ci ? cap : { ...cap, voci: cap.voci.map((v, j) => (j === vi ? { ...v, ...voce } : v)) })));
     }
   };
 
@@ -741,15 +748,21 @@ export default function QuoteDetail() {
             <Sparkles /> {t("dashboard.quoteDetail.addAiProDescription")}
           </button>
         )}
+        <SourceNote src={priceSources.sourceOf(ci, vi)} />
       </>
     );
   };
 
+  // MOTORE-2: la fonte di una voce in modifica segue il prezzo che c'è nel campo adesso.
+  const editSource = (voce: EditVoce) => (voce.origin ? liveSource(priceSources.sourceOf(voce.origin.ci, voce.origin.vi), voce.origin.unitPrice, Number(voce.prezzoUnitario)) : undefined);
+
   // One editable line-item row, shared by the three edit-mode tables.
   const renderEditVoceRow = (ci: number, vi: number, voce: EditVoce, num?: string) => {
     const vTot = Number(voce.quantita) * Number(voce.prezzoUnitario);
+    const src = editSource(voce);
     return (
-      <tr key={vi}>
+      <Fragment key={vi}>
+      <tr className={src ? "has-src" : undefined}>
         {num !== undefined && <td className="c faint">{num}</td>}
         <td>
           <input value={voce.descrizione} onChange={e => updateVoce(ci, vi, "descrizione", e.target.value)} className="inl" placeholder={t("dashboard.quoteDetail.itemDescriptionPlaceholder")} aria-label={t("dashboard.quoteDetail.colDescription")} />
@@ -762,6 +775,13 @@ export default function QuoteDetail() {
           <button type="button" onClick={() => removeVoce(ci, vi)} className="ic-btn danger" title={t("dashboard.quoteDetail.deleteItem")} aria-label={t("dashboard.quoteDetail.deleteItem")}><X /></button>
         </td>
       </tr>
+      {src && (
+        <tr className="src-tr">
+          {num !== undefined && <td></td>}
+          <td colSpan={6}><SourceNote src={src} /></td>
+        </tr>
+      )}
+      </Fragment>
     );
   };
 
@@ -878,7 +898,7 @@ export default function QuoteDetail() {
   const phoneChapters = (capitoli: Array<{ lettera: string; titolo: string; subtotale: number; voci: Array<{ descrizione: string; um: string; quantita: number; prezzoUnitario: number; totale: number }> }>) => (
     <div className="paper-sec">
       <span className="eyebrow">{t("quotes.m.breakdown")}</span>
-      {capitoli.map(cap => {
+      {capitoli.map((cap, ci) => {
         const isExpanded = expandedChapters.has(cap.lettera);
         return (
           <div key={cap.lettera} className="chap-block">
@@ -887,7 +907,7 @@ export default function QuoteDetail() {
               <span className="amt">{formatCurrency(cap.subtotale)}</span>
               {isExpanded ? <ChevronDown className="chev" /> : <ChevronRight className="chev" />}
             </button>
-            {isExpanded && <QuoteLineRows lines={cap.voci} label={`${cap.lettera}. ${cap.titolo}`} />}
+            {isExpanded && <QuoteLineRows lines={cap.voci.map((v, vi) => ({ ...v, source: priceSources.sourceOf(ci, vi) }))} label={`${cap.lettera}. ${cap.titolo}`} />}
           </div>
         );
       })}
@@ -1181,7 +1201,7 @@ export default function QuoteDetail() {
                           <input value={cap.osservazione ?? ""} onChange={e => updateCapitolo(capIdx, "osservazione", e.target.value)} className="inl obs" placeholder={t("dashboard.quoteDetail.notePlaceholder")} aria-label={t("dashboard.quoteDetail.notePlaceholder")} />
                         </div>
                         <QuoteLineRows
-                          lines={cap.voci}
+                          lines={cap.voci.map((v) => ({ ...v, source: editSource(v) }))}
                           label={`${cap.lettera}. ${cap.titolo}`}
                           onEdit={(vi) => setLineSheet({ ci: capIdx, vi })}
                           onAdd={() => setLineSheet({ ci: capIdx, vi: null })}
@@ -1380,7 +1400,7 @@ export default function QuoteDetail() {
                 <div className="paper-sec">
                   <span className="eyebrow">{t("dashboard.quoteDetail.detailedBreakdown")}</span>
                   <div>
-                    {capitoli.map(cap => {
+                    {capitoli.map((cap, ci) => {
                       const isExpanded = expandedChapters.has(cap.lettera);
                       return (
                         <div key={cap.lettera} className="chap-block">
@@ -1404,7 +1424,7 @@ export default function QuoteDetail() {
                                 <tbody>
                                   {cap.voci.map((voce, vi) => (
                                     <tr key={vi}>
-                                      <td className="desc">{voce.descrizione}</td>
+                                      <td className="desc">{voce.descrizione}<SourceNote src={priceSources.sourceOf(ci, vi)} /></td>
                                       <td className="c faint">{voce.um}</td>
                                       <td className="c faint">{voce.quantita}</td>
                                       <td className="r">{formatCurrency(voce.prezzoUnitario)}</td>
@@ -1566,6 +1586,9 @@ export default function QuoteDetail() {
 
           {/* PREZZI-1: voci che si discostano dal listino, dagli scontrini o dallo storico, o stanno sotto costo */}
           {!isEditLocked && !!id && <PriceCheckCard quoteId={id} enabled={hasCapitoli} />}
+
+          {/* MOTORE-2: da dove viene ogni prezzo e cosa c'è da controllare. Solo qui: mai nel PDF né nella pagina del cliente. */}
+          {!isEditLocked && <PriceSourcesCard data={priceSources.data} />}
 
           {/* Phase 22: Good/Better/Best tiered quotes */}
           {!isEditLocked && quote?.status !== "accepted" && (
@@ -1734,7 +1757,7 @@ export default function QuoteDetail() {
           isNew={!sheetVoce}
           initial={sheetVoce
             ? { descrizione: sheetVoce.descrizione, um: sheetVoce.um, quantita: String(sheetVoce.quantita), prezzoUnitario: String(sheetVoce.prezzoUnitario) }
-            : { descrizione: "", um: "LS", quantita: "1", prezzoUnitario: "" }}
+            : { descrizione: "", um: "a.c.", quantita: "1", prezzoUnitario: "" }}
           onSave={saveSheetLine}
           onDelete={sheetVoce && lineSheet.vi !== null ? () => removeVoce(lineSheet.ci, lineSheet.vi!) : undefined}
         />

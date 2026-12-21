@@ -4,9 +4,10 @@ import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { formatEur } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { SourceNote, type LineSourceDto } from "@/components/quotes/price-sources";
 
 /** One line of a quote as the rows show it (view or edit). */
-export type LineView = { descrizione: string; um: string; quantita: number; prezzoUnitario: number; totale?: number };
+export type LineView = { descrizione: string; um: string; quantita: number; prezzoUnitario: number; totale?: number; /** MOTORE-2: da dove viene il prezzo (solo nel preventivo, per chi ci lavora). */ source?: LineSourceDto };
 
 /** Quantities as people write them: "3", "2,5", never "2,50000001". */
 const qty = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 3 });
@@ -38,6 +39,7 @@ export function QuoteLineRows({ lines, onEdit, onAdd, label }: {
             <span className="qline-main">
               <span className={cn("qline-desc", !l.descrizione.trim() && "faint")}>{desc}</span>
               <span className="qline-calc">{qty(l.quantita)}{l.um ? ` ${l.um}` : ""} × {formatEur(l.prezzoUnitario)}</span>
+              <SourceNote src={l.source} />
             </span>
             <span className="qline-amt">{formatEur(total)}</span>
             {onEdit && <ChevronRight className="qline-chev" aria-hidden="true" />}

@@ -2275,6 +2275,17 @@ a.ny-row:hover .ny-pill, .ny-act:hover { border-color: var(--navy); }
 .q-hero-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
 .q-hero-lbl { font-size: 12.5px; font-weight: 700; color: var(--muted-mk); }
 .q-hero-total { font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 800; color: var(--navy); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* MOTORE-2 (riga 92): da dove viene il prezzo di una voce. Solo nel preventivo, per chi ci lavora. */
+.src-note { display: flex; align-items: flex-start; gap: 5px; margin-top: 4px; font-size: 12px; line-height: 1.4; font-weight: 600; font-style: normal; color: var(--muted-mk); white-space: normal; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; }
+.src-note.warn { color: var(--yellow-dark); }
+.src-note svg { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.ptbl tr.has-src td { padding-bottom: 3px; }
+.ptbl tr.src-tr td { border-top: none; padding-top: 0; padding-bottom: 9px; }
+.ptbl tr.src-tr .src-note { margin-top: 0; padding-left: 6px; }
+.src-row.warn b, .src-row.warn span { color: var(--yellow-dark); }
+.src-warn { list-style: none; margin: 0; padding: 13px 22px; border-top: 1px solid var(--soft); display: grid; gap: 8px; }
+.src-warn li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--yellow-dark); }
+.src-warn svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 .q-hero .action-bar { margin-top: 14px; }
 .q-lock-note { margin-bottom: 16px; }
 
