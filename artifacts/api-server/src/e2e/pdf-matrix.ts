@@ -94,10 +94,30 @@ async function lintPdf(file: string, buf: Buffer): Promise<string[]> {
     // le bozze portano al suo posto DOCUMENTO PROVVISORIO, il capitolato ha il proprio piè di pagina.
     const isQuoteFinal = want === "ai" && !file.includes("watermark") && !file.includes("capitolato");
     if (isQuoteFinal && !/intelligenza artificiale/.test(text)) problems.push("manca la riga IA a piè di pagina");
+    // DOC-1 — il look «Sereno»: un formato solo per gli importi, niente titolo predefinito, firme presenti.
+    if (file.startsWith("quote-sereno-")) {
+      const bad = text.match(/\d{4,},\d{2}/);
+      if (bad) problems.push(`importo senza punto delle migliaia: "${bad[0]}"`);
+      if (/COMPUTO METRICO|ANALISI ECONOMICA/i.test(text)) problems.push("titolo predefinito stampato");
+      if (!/Dettaglio dei lavori/.test(text)) problems.push("manca il dettaglio dei lavori");
+      if (!/Firma del cliente|Accettato online/.test(text)) problems.push("manca l'accettazione");
+    }
   } finally {
     await parser.destroy().catch(() => {});
   }
   return problems;
+}
+
+/** DOC-1 — lo stesso documento col look «Sereno», che in produzione è spento finché il titolare non dà il via (quotes/pdfLook.ts). */
+async function sereno(make: () => Promise<Buffer>): Promise<Buffer> {
+  const before = process.env.QUOTE_PDF_LOOK;
+  process.env.QUOTE_PDF_LOOK = "sereno";
+  try {
+    return await make();
+  } finally {
+    if (before === undefined) delete process.env.QUOTE_PDF_LOOK;
+    else process.env.QUOTE_PDF_LOOK = before;
+  }
 }
 
 async function emit(dir: string, file: string, make: () => Promise<Buffer>) {
@@ -132,6 +152,12 @@ try {
       await emit(dir, "quote-long-watermark-trial.pdf", () => generateQuotePdfBuffer(longQuote, profile ?? null, true));
       await emit(dir, "quote-capitolato-long.pdf", () => generateCapitolatoPdfBuffer(longQuote, profile ?? null));
       await emit(dir, "quote-whatsapp-long.pdf", () => generateQuoteWhatsappPdfBuffer(longQuote, profile ?? null));
+      await emit(dir, "quote-sereno-standard.pdf", () => sereno(() => generateQuotePdfBuffer(quote, profile ?? null, false)));
+      await emit(dir, "quote-sereno-long-30-lines.pdf", () => sereno(() => generateQuotePdfBuffer(longQuote, profile ?? null, false)));
+      await emit(dir, "quote-sereno-long-professionale.pdf", () => sereno(() => generateQuotePdfBuffer({ ...longQuote, templateId: "arosio" }, profile ?? null, false)));
+      await emit(dir, "quote-sereno-long-elegante.pdf", () => sereno(() => generateQuotePdfBuffer({ ...longQuote, templateId: "mariagrazia" }, profile ?? null, false)));
+      await emit(dir, "quote-sereno-long-watermark-trial.pdf", () => sereno(() => generateQuotePdfBuffer(longQuote, profile ?? null, true)));
+      await emit(dir, "quote-sereno-capitolato-long.pdf", () => sereno(() => generateCapitolatoPdfBuffer(longQuote, profile ?? null)));
 
       await emit(dir, `contract-signed-${s.language}.pdf`, async () => (await contractPdfBuffer(s.contractId)).buffer);
       await emit(dir, `contract-sent-unsigned-${s.language}.pdf`, async () => (await contractPdfBuffer(s.pendingContractId)).buffer);

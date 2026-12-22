@@ -11,6 +11,8 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { quoteLanguageFor, quoteTaxLinesFor, qt, fmtMoney, fmtQuoteDate, fmtRate, fmtQty } from "./i18n.js";
 import { pianoPagante } from "@workspace/config";
 import { senzaBandoNonVerificato } from "../incentives/calc.js";
+import { quotePdfLook } from "./pdfLook.js";
+import { generateSerenoPdfBuffer } from "./pdfSereno.js";
 
 const objectStorage = new ObjectStorageService();
 
@@ -80,6 +82,12 @@ async function fetchLogoDataUri(logoUrl: string | null | undefined, userId: stri
 }
 
 
+/** Il logo dell'impresa di un preventivo (quello della fotografia fatta alla creazione, poi quello del profilo). */
+function quoteLogo(quote: QuoteRow, profile: ProfileRow): Promise<string | null> {
+  const snap = (quote.companySnapshot as QuoteCompanySnapshot | null) ?? null;
+  return fetchLogoDataUri(snap?.logoUrl || profile?.logoUrl || null, quote.userId);
+}
+
 // ── Box incentivi (v1) ────────────────────────────────────────────────────────
 // Quando il cliente ha usato il calcolatore del widget, il preventivo porta in
 // `clientData.incentivesData` la stima di bonus statale / bando locale /
@@ -115,6 +123,11 @@ function incentivesBox(clientData: QuoteClientData, totale: number): Content[] {
 }
 
 export async function generateCapitolatoPdfBuffer(quote: QuoteRow, profile: ProfileRow): Promise<Buffer> {
+  // DOC-1: il disegno nuovo, quando è acceso (quotes/pdfLook.ts). Stesse regole di bozza e marchio di qui sotto.
+  if (quotePdfLook() === "sereno") {
+    const draft = quote.status !== "unlocked";
+    return generateSerenoPdfBuffer(quote, profile, { kind: "capitolato", draft, branded: pdfConMarchio(quote, profile), provenance: quoteProvenance(quote), logo: await quoteLogo(quote, profile) });
+  }
   const lang = await quoteLanguageFor(quote);
   const province = normalizeProvince(quote.province) ?? normalizeProvince(((quote.clientData ?? {}) as QuoteClientData).province) ?? normalizeProvince(profile?.province) ?? null;
   const taxLines = quoteTaxLinesFor(quote, province, lang);
@@ -516,6 +529,10 @@ export async function generateCapitolatoPdfBuffer(quote: QuoteRow, profile: Prof
  * Supports watermark for draft/unpaid quotes.
  */
 export async function generateQuotePdfBuffer(quote: QuoteRow, profile: ProfileRow, withWatermark: boolean): Promise<Buffer> {
+  // DOC-1: il disegno nuovo, quando è acceso (quotes/pdfLook.ts). Stesse regole di bozza e marchio di qui sotto.
+  if (quotePdfLook() === "sereno") {
+    return generateSerenoPdfBuffer(quote, profile, { kind: "preventivo", draft: withWatermark, branded: pdfConMarchio(quote, profile), provenance: quoteProvenance(quote), logo: await quoteLogo(quote, profile) });
+  }
   const lang = await quoteLanguageFor(quote);
   const province = normalizeProvince(quote.province) ?? normalizeProvince(((quote.clientData ?? {}) as QuoteClientData).province) ?? normalizeProvince(profile?.province) ?? null;
   const taxLines = quoteTaxLinesFor(quote, province, lang);

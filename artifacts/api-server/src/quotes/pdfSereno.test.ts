@@ -1,0 +1,394 @@
+// DOC-1 (riga 91) — il PDF del preventivo nel look «Sereno»: che cosa si scrive (serenoModel),
+// com'è impaginato (serenoDoc) e che cosa esce davvero nel file (il testo riletto con pdf-parse).
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { afterEach, test } from "vitest";
+import type { QuoteChapter } from "@workspace/db";
+import { QUOTE_DEFAULT_TITLE } from "@workspace/config";
+import { QUOTE_PDF_LOOK_LIVE, quotePdfLook } from "./pdfLook.js";
+import { generateQuotePdfBuffer, generateCapitolatoPdfBuffer, type QuoteRow } from "./pdf.js";
+import {
+  eur, qty, unitLabel, pdfText, pdfLogo, quoteNumberAndDate, validityDays, textWidth,
+  serenoModel, serenoDoc, generateSerenoPdfBuffer, type SerenoOptions,
+} from "./pdfSereno.js";
+
+const NBSP = "\u00a0";
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+type Voce = [descrizione: string, um: string, quantita: number, prezzo: number];
+const capitolo = (lettera: string, titolo: string, voci: Voce[], osservazione = "Voce ordinaria"): QuoteChapter => ({
+  lettera, titolo, osservazione,
+  subtotale: round2(voci.reduce((s, v) => s + v[2] * v[3], 0)),
+  voci: voci.map(([descrizione, um, quantita, prezzoUnitario]) => ({ descrizione, um, quantita, prezzoUnitario, totale: round2(quantita * prezzoUnitario) })),
+} as QuoteChapter);
+
+const BAGNO: QuoteChapter[] = [
+  capitolo("A", "Demolizioni", [["Rimozione di piastrelle esistenti a pavimento", "Mq", 20, 18], ["Trasporto a discarica autorizzata", "a.c.", 1, 240]]),
+  capitolo("B", "Pavimenti e rivestimenti", [["Posa di piastrelle in gres porcellanato 60x60\nCompresi colla, fughe e tagli.", "MQ", 20, 38], ["Battiscopa in gres", "ml", 18, 9.5]], "Materiale scelto dal cliente"),
+];
+
+/** Un preventivo com'è nel database: 2.000,00 € di imponibile, IVA 22 %. */
+function preventivo(over: Record<string, unknown> = {}): QuoteRow {
+  return {
+    id: "3f2a9c1e-0000-4000-8000-000000000001",
+    userId: "user_1",
+    status: "unlocked",
+    templateId: "standard",
+    rawInput: "rifare il bagno",
+    numeroPreventivoData: "N° 48.2026 del 21/09/2026",
+    createdAt: new Date("2026-09-20T22:30:00Z"),
+    titoloPreventivoRiga1: QUOTE_DEFAULT_TITLE,
+    titoloPreventivoRiga2: "Rifacimento bagno – Milano (MI)",
+    descrizioneGenerale: "Demolizione e rifacimento completo del bagno padronale.",
+    capitoli: BAGNO,
+    subtotale: "2000.00",
+    sconto: null,
+    ivaPercentuale: "22",
+    ivaValore: "440.00",
+    totale: "2440.00",
+    condizioniPagamento: ["30% acconto alla firma", "70% saldo a fine lavori"],
+    exclusions: [],
+    note: "Preventivo valido 30 giorni",
+    province: "MI",
+    clientData: { nome: "Giulia Bianchi", indirizzo: "Via dei Servi 12", city: "Firenze", province: "FI", postalCode: "50122" },
+    companySnapshot: { companyName: "Edilizia Rossi Srl", vatNumber: "IT01234567890", address: "Via Roma 10, 20121 Milano", phone: "02 5550 1234", email: "info@ediliziarossi.example", logoUrl: null },
+    acceptedAt: null,
+    acceptedByName: null,
+    unlockedWithPlan: "mastro",
+    ...over,
+  } as unknown as QuoteRow;
+}
+
+const OPZIONI: SerenoOptions = { kind: "preventivo", draft: false, branded: false, provenance: "ai", logo: null };
+const modello = (over: Record<string, unknown> = {}, opts: Partial<SerenoOptions> = {}) => serenoModel(preventivo(over), null, { ...OPZIONI, ...opts });
+
+const { PDFParse } = createRequire(import.meta.url)("pdf-parse") as {
+  PDFParse: new (opts: { data: Uint8Array }) => { getText(): Promise<{ text: string; pages: { text: string }[] }>; getInfo(): Promise<{ info?: Record<string, unknown> }>; destroy(): Promise<void> };
+};
+/** Il testo di un PDF, pagina per pagina, con gli spazi normalizzati. */
+async function rileggi(buf: Buffer): Promise<{ pagine: string[]; tutto: string; info: Record<string, unknown> }> {
+  const parser = new PDFParse({ data: new Uint8Array(buf) });
+  try {
+    const { pages } = await parser.getText();
+    const { info } = await parser.getInfo();
+    const pagine = pages.map((p) => p.text.replace(/\s+/g, " "));
+    return { pagine, tutto: pagine.join(" "), info: info ?? {} };
+  } finally {
+    await parser.destroy().catch(() => {});
+  }
+}
+
+/** Tutti i testi di un documento pdfmake, in ordine. */
+function testi(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") out.push(node);
+  else if (Array.isArray(node)) for (const n of node) testi(n, out);
+  else if (node && typeof node === "object") for (const [k, v] of Object.entries(node)) if (k !== "image" && k !== "canvas") testi(v, out);
+  return out;
+}
+
+afterEach(() => { delete process.env.QUOTE_PDF_LOOK; });
+
+// ── Numeri e testi ────────────────────────────────────────────────────────────
+
+test("gli importi hanno un formato solo: punto delle migliaia sempre, simbolo dopo", () => {
+  assert.equal(eur(2000), `2.000,00${NBSP}€`);
+  assert.equal(eur(12800), `12.800,00${NBSP}€`);
+  assert.equal(eur(0.5), `0,50${NBSP}€`);
+  assert.equal(eur(1234567.891), `1.234.567,89${NBSP}€`);
+  assert.equal(eur(Number.NaN), `0,00${NBSP}€`);
+});
+
+test("le quantità non hanno zeri in coda e le unità si scrivono in un modo solo", () => {
+  assert.equal(qty(20), "20");
+  assert.equal(qty(12.5), "12,5");
+  assert.equal(qty(1250), "1.250");
+  assert.equal(qty(1.234), "1,23");
+  assert.equal(unitLabel("Mq"), "mq");
+  assert.equal(unitLabel("MQ"), "mq");
+  assert.equal(unitLabel("m2"), "m²");
+  assert.equal(unitLabel("A.C."), "a.c.");
+  assert.equal(unitLabel("a.c"), "a.c.", "«a corpo» si abbrevia in un modo solo");
+  assert.equal(unitLabel("Pallet"), "Pallet", "un'unità che non conosciamo resta com'è stata scritta");
+});
+
+test("quello che il carattere non disegna diventa il suo equivalente o si toglie", () => {
+  assert.equal(pdfText("spessore ≥ 12 cm → ok"), "spessore >= 12 cm -> ok");
+  assert.equal(pdfText("120㎡ di cappotto 👍"), "120m² di cappotto ");
+  assert.equal(pdfText("Ionuț Kowalski Łódź"), "Ionut Kowalski Lódz");
+  assert.equal(pdfText("tubo φ 32"), "tubo Ø 32");
+  assert.equal(pdfText("perché «così» costa 1.200 € – è l'offerta"), "perché «così» costa 1.200 € – è l'offerta", "l'italiano resta intatto");
+  assert.equal(pdfText("riga 1\r\nriga 2"), "riga 1\nriga 2");
+  assert.equal(pdfText(null), "");
+});
+
+test("il logo si accetta per quello che è davvero, non per come è dichiarato", () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).toString("base64");
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]).toString("base64");
+  assert.equal(pdfLogo(`data:application/octet-stream;base64,${png}`), `data:image/png;base64,${png}`);
+  assert.equal(pdfLogo(`data:image/jpg;base64,${jpeg}`), `data:image/jpeg;base64,${jpeg}`);
+  assert.equal(pdfLogo(`data:image/png;base64,${Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>").toString("base64")}`), null, "un SVG dichiarato PNG resta fuori");
+  assert.equal(pdfLogo(null), null);
+});
+
+test("numero e data vengono dal preventivo, in tutti e due i formati che scriviamo", () => {
+  const fallback = { id: "3f2a9c1e-0000", createdAt: new Date("2026-01-05T10:00:00Z") };
+  const a = quoteNumberAndDate("N° 48.2026 del 21/09/2026", fallback);
+  assert.equal(a.number, "48.2026");
+  assert.equal(a.date.toISOString().slice(0, 10), "2026-09-21");
+  const b = quoteNumberAndDate("No. 12.2026 - 21/09/2026", fallback);
+  assert.equal(b.number, "12.2026");
+  assert.equal(b.date.toISOString().slice(0, 10), "2026-09-21");
+  assert.equal(quoteNumberAndDate("Preventivo 7/2026", fallback).number, "7/2026");
+  assert.equal(quoteNumberAndDate("RIF-2026-A", fallback).number, "RIF-2026-A", "un numero scritto a mano resta com'è");
+  assert.equal(quoteNumberAndDate("RIF-2026-A", fallback).date, fallback.createdAt, "senza data nel testo vale quella di creazione");
+  assert.equal(quoteNumberAndDate("", fallback).number, "3F2A");
+});
+
+test("la validità si legge dalla nota", () => {
+  assert.equal(validityDays("Preventivo valido 30 giorni"), 30);
+  assert.equal(validityDays("Prezzi validi 45 gg dalla data di emissione."), 45);
+  assert.equal(validityDays("Offerta valida per 60 giorni"), 60);
+  assert.equal(validityDays("Validità dell'offerta: 90 giorni"), 90);
+  assert.equal(validityDays("Prezzi validi fino al 31/12. Consegna in 30 giorni."), null, "una scadenza a data e una consegna non sono una validità in giorni");
+  assert.equal(validityDays("Lavori garantiti 2 anni"), null);
+  assert.equal(validityDays("valido 0 giorni"), null);
+  assert.equal(validityDays(null), null);
+});
+
+test("la stima della larghezza di un testo cresce col testo e col corpo", () => {
+  assert.ok(textWidth("Posa di piastrelle", 9.5) > textWidth("Posa", 9.5));
+  assert.ok(textWidth("Posa di piastrelle", 12) > textWidth("Posa di piastrelle", 9.5));
+  assert.ok(textWidth("iiii", 10) < textWidth("mmmm", 10));
+});
+
+// ── Che cosa si scrive ────────────────────────────────────────────────────────
+
+test("in prima pagina: totale, IVA e validità; le date sono quelle del preventivo", () => {
+  const m = modello();
+  assert.equal(m.label, "Preventivo");
+  assert.equal(m.number, "48.2026");
+  assert.equal(m.date, "21 settembre 2026");
+  assert.equal(m.validUntil, "21 ottobre 2026", "data del preventivo più i 30 giorni della nota");
+  assert.equal(m.total, `2.440,00${NBSP}€`);
+  assert.equal(m.totalLabel, "Totale IVA inclusa");
+  assert.equal(m.taxNote, "IVA 22 % inclusa");
+  assert.deepEqual(m.totalRows, [{ label: "Imponibile", value: `2.000,00${NBSP}€` }, { label: "IVA 22 %", value: `440,00${NBSP}€` }]);
+  const oggi = new Date().toLocaleDateString("it-IT");
+  assert.ok(!testi(serenoDoc(m).content).some((t) => t.includes(oggi)), "il giorno in cui si scarica il PDF non si stampa");
+});
+
+test("senza una validità scritta nella nota, in prima pagina non se ne inventa una", () => {
+  assert.equal(modello({ note: "Lavori garantiti 2 anni" }).validUntil, null);
+  assert.equal(modello({ note: "" }).validUntil, null);
+});
+
+test("il titolo è quello del lavoro; il titolo predefinito non si stampa, uno scritto dall'impresa sì", () => {
+  const m = modello();
+  assert.equal(m.title, "Rifacimento bagno – Milano (MI)");
+  assert.equal(m.subtitle, "");
+  assert.equal(m.subject, "Demolizione e rifacimento completo del bagno padronale.");
+  const proprio = modello({ titoloPreventivoRiga1: "Offerta per il condominio" });
+  assert.equal(proprio.subtitle, "Offerta per il condominio");
+  assert.equal(modello({ titoloPreventivoRiga2: "" }).title, "Preventivo");
+  assert.equal(modello({ titoloPreventivoRiga2: "Intervento di fabbro – [Comune] ([Prov])" }).title, "Intervento di fabbro", "il segnaposto dei preventivi vecchi non si stampa");
+  assert.equal(modello({ descrizioneGenerale: "Rifacimento bagno – Milano (MI)" }).subject, "", "l'oggetto uguale al titolo non si ripete");
+});
+
+test("il modello scelto nell'editor si vede nel PDF", () => {
+  const standard = modello();
+  assert.deepEqual(standard.chapters.map((c) => c.code), ["A", "B"]);
+  assert.deepEqual(standard.chapters.flatMap((c) => c.lines.map((l) => l.n)), ["1", "2", "1", "2"]);
+  const professionale = modello({ templateId: "arosio" });
+  assert.deepEqual(professionale.chapters.map((c) => c.code), ["01", "02"]);
+  assert.deepEqual(professionale.chapters.flatMap((c) => c.lines.map((l) => l.n)), ["1.1", "1.2", "2.1", "2.2"]);
+  const elegante = modello({ templateId: "mariagrazia" });
+  assert.equal(elegante.label, "Offerta");
+  assert.deepEqual(elegante.chapters.flatMap((c) => c.lines.map((l) => l.n)), ["1", "2", "3", "4"]);
+  const docElegante = testi(serenoDoc(elegante).content);
+  assert.ok(!docElegante.includes("Riepilogo"), "l'elenco unico non ha riepilogo per capitoli");
+  assert.ok(testi(serenoDoc(standard).content).includes("Riepilogo"));
+  assert.equal(modello({ templateId: "inventato" }).template, "standard");
+});
+
+test("le voci: unità in minuscolo, prima riga come titolo, importi in un formato solo", () => {
+  const [a, b] = modello().chapters;
+  assert.deepEqual(a!.lines[0], { n: "1", title: "Rimozione di piastrelle esistenti a pavimento", detail: "", qty: "20", unit: "mq", price: `18,00${NBSP}€`, amount: `360,00${NBSP}€` });
+  assert.equal(b!.lines[0]!.title, "Posa di piastrelle in gres porcellanato 60x60");
+  assert.equal(b!.lines[0]!.detail, "Compresi colla, fughe e tagli.");
+  assert.equal(b!.lines[0]!.unit, "mq");
+  assert.equal(a!.note, "", "«Voce ordinaria» è un riempitivo: non si stampa");
+  assert.equal(b!.note, "Materiale scelto dal cliente");
+});
+
+test("sconto e operazione senza IVA", () => {
+  const m = modello({ sconto: { percentuale: 5, importoScontato: 1900 }, ivaPercentuale: "0", ivaValore: "0", totale: "1900.00" });
+  assert.deepEqual(m.totalRows, [
+    { label: "Imponibile", value: `2.000,00${NBSP}€` },
+    { label: "Sconto 5 %", value: `−${NBSP}100,00${NBSP}€` },
+    { label: "Imponibile scontato", value: `1.900,00${NBSP}€` },
+    { label: "Operazione senza IVA", value: "" },
+  ]);
+  assert.equal(m.totalLabel, "Totale");
+  assert.equal(m.taxNote, "Operazione senza IVA");
+  assert.equal(m.total, `1.900,00${NBSP}€`);
+});
+
+test("niente frasi in maiuscolo: le condizioni restano come sono state scritte", () => {
+  const m = modello({ condizioniPagamento: ["30% acconto alla firma", "  ", "70% saldo a fine lavori"], exclusions: ["Ponteggi"] });
+  assert.deepEqual(m.payment, ["30% acconto alla firma", "70% saldo a fine lavori"]);
+  assert.deepEqual(m.exclusions, ["Ponteggi"]);
+  const scritto = testi(serenoDoc(m).content);
+  assert.ok(scritto.includes("Ogni lavorazione richiesta e non inclusa nel presente preventivo sarà oggetto di preventivazione e pagamento separati."));
+  // Le sole scritte in maiuscolo sono le etichette piccole (CLIENTE, TOTALE IVA INCLUSA): mai una frase.
+  for (const t of scritto) assert.ok(!/^[^a-zà-ù]*[A-ZÀ-Ù][^a-zà-ù]{24,}$/.test(t), `frase tutta in maiuscolo: ${t}`);
+});
+
+test("la nota che dice solo la validità non si ripete in fondo; una nota vera sì", () => {
+  assert.equal(modello().note, "");
+  assert.equal(modello({ note: "Preventivo valido 30 giorni dalla data di emissione." }).note, "");
+  const vera = modello({ note: "Preventivo valido 30 giorni. Sopralluogo incluso." });
+  assert.equal(vera.note, "Preventivo valido 30 giorni. Sopralluogo incluso.");
+  assert.equal(vera.validUntil, "21 ottobre 2026");
+});
+
+test("la riga a piè di pagina: bozza, marchio sul piano gratuito, marcatura IA", () => {
+  assert.equal(modello({}, { draft: true, branded: true }).legal, "Documento provvisorio – non valido ai fini contrattuali");
+  assert.equal(modello({}, { branded: true }).legal, "Documento generato con PrevAI · contenuto elaborato con intelligenza artificiale e verificato dall'impresa");
+  assert.equal(modello({}, { branded: true, provenance: "none" }).legal, "Documento generato con PrevAI");
+  assert.equal(modello().legal, "Contenuto elaborato con intelligenza artificiale e verificato dall'impresa");
+  assert.equal(modello({}, { provenance: "none" }).legal, "");
+});
+
+test("capitolato e preventivo accettato online", () => {
+  assert.equal(modello({}, { kind: "capitolato" }).label, "Capitolato tecnico");
+  assert.equal(modello().accepted, null);
+  const m = modello({ acceptedAt: new Date("2026-09-25T09:00:00Z"), acceptedByName: "Giulia Bianchi" });
+  assert.equal(m.accepted, "Accettato online da Giulia Bianchi il 25 settembre 2026");
+  const scritto = testi(serenoDoc(m).content);
+  assert.ok(scritto.includes(m.accepted!));
+  assert.ok(!scritto.includes("Firma del cliente"), "accettato online: niente righe per la firma");
+});
+
+// ── Com'è impaginato ──────────────────────────────────────────────────────────
+
+/** Il primo nodo (in profondità) che soddisfa `ok`. */
+function trova(node: unknown, ok: (n: Record<string, unknown>) => boolean): Record<string, unknown> | null {
+  if (Array.isArray(node)) { for (const n of node) { const r = trova(n, ok); if (r) return r; } return null; }
+  if (!node || typeof node !== "object") return null;
+  const n = node as Record<string, unknown>;
+  if (ok(n)) return n;
+  for (const v of Object.values(n)) { const r = trova(v, ok); if (r) return r; }
+  return null;
+}
+
+test("le tre firme stanno dentro i margini e non si dividono fra due pagine", () => {
+  const doc = serenoDoc(modello());
+  const [left, , right] = doc.pageMargins as number[];
+  const larghezza = 595.28 - left! - right!;
+  const firme = trova(doc.content, (n) => Array.isArray(n.columns) && testi(n.columns).includes("Firma del cliente"))!;
+  const colonne = firme.columns as { width: number }[];
+  assert.equal(colonne.length, 3);
+  const occupato = colonne.reduce((s, c) => s + c.width, 0) + (firme.columnGap as number) * 2;
+  assert.ok(occupato <= larghezza + 0.01, `le firme occupano ${occupato} punti su ${larghezza}`);
+  const blocco = trova(doc.content, (n) => n.unbreakable === true && testi(n).includes("Firma del cliente"));
+  assert.ok(blocco, "le firme stanno in un blocco che non si spezza");
+  assert.ok(testi(blocco).includes("Condizioni di pagamento"), "e restano unite alla sezione che le precede: mai da sole su una pagina");
+});
+
+test("una voce non si spezza fra due pagine e l'intestazione del capitolo non resta sola", () => {
+  const doc = serenoDoc(modello());
+  const tabella = trova(doc.content, (n) => !!n.table && testi(n).includes("Descrizione"))!.table as { headerRows: number; keepWithHeaderRows: number; dontBreakRows: boolean; widths: unknown[] };
+  assert.equal(tabella.headerRows, 2, "titolo del capitolo e nomi delle colonne si ripetono se il capitolo continua");
+  assert.equal(tabella.keepWithHeaderRows, 1);
+  assert.equal(tabella.dontBreakRows, true);
+  // Una descrizione più lunga di una pagina deve potersi spezzare, altrimenti non si vedrebbe.
+  const lunga = serenoDoc(modello({ capitoli: [capitolo("A", "Relazione", [["Parola ".repeat(400), "a.c.", 1, 100]])] }));
+  assert.equal((trova(lunga.content, (n) => !!n.table && testi(n).includes("Descrizione"))!.table as { dontBreakRows: boolean }).dontBreakRows, false);
+  assert.equal(typeof doc.pageBreakBefore, "function", "«Riepilogo» e «Dettaglio dei lavori» non restano soli in fondo a una pagina");
+});
+
+test("un carattere solo per lettere e numeri, bozza con la filigrana", () => {
+  const doc = serenoDoc(modello());
+  assert.equal((doc.defaultStyle as { font: string }).font, "Sereno");
+  const fonts = new Set<string>();
+  JSON.stringify(doc.content, (k, v) => { if (k === "font") fonts.add(v as string); return v as unknown; });
+  assert.deepEqual([...fonts].sort(), ["SerenoMedio"], "oltre al carattere di base c'è solo il suo peso medio");
+  assert.equal(doc.watermark, undefined);
+  assert.equal((serenoDoc(modello({}, { draft: true })).watermark as { text: string }).text, "BOZZA");
+});
+
+// ── Che cosa esce nel file ────────────────────────────────────────────────────
+
+/** Disegnare un PDF vero prende un secondo o due; quando girano tutte le prove insieme, di più. */
+const RENDER_MS = 60_000;
+
+test("il PDF vero: totale e validità in prima pagina, testo che si può cercare, marcatura IA", async () => {
+  const buf = await generateSerenoPdfBuffer(preventivo(), null, OPZIONI);
+  assert.equal(buf.subarray(0, 5).toString("latin1"), "%PDF-");
+  const { pagine, tutto, info } = await rileggi(buf);
+  assert.match(pagine[0]!, /Totale IVA inclusa/i);
+  assert.match(pagine[0]!, /2\.440,00 €/);
+  assert.match(pagine[0]!, /Valido fino al 21 ottobre 2026/);
+  assert.match(pagine[0]!, /Giulia Bianchi/);
+  assert.match(pagine[0]!, /N\. 48\.2026/);
+  assert.match(tutto, /saldo a fine lavori/, "«fi» resta due lettere: in Firefox si trova e si copia");
+  assert.match(tutto, /Firma del cliente/);
+  assert.ok(!/\d{4,},\d{2}/.test(tutto), "nessun importo senza il punto delle migliaia");
+  assert.ok(!/ANALISI ECONOMICA|COMPUTO METRICO/i.test(tutto), "il titolo predefinito non si stampa");
+  assert.match(String(info.Keywords ?? ""), /AI Act art\. 50/);
+  assert.match(tutto, /intelligenza artificiale/);
+  assert.match(tutto, new RegExp(`Pagina 1 di ${pagine.length}`));
+}, RENDER_MS);
+
+test("il PDF vero con i tre modelli, il capitolato, la bozza e un testo difficile", async () => {
+  for (const templateId of ["standard", "arosio", "mariagrazia"]) {
+    const { tutto } = await rileggi(await generateSerenoPdfBuffer(preventivo({ templateId }), null, OPZIONI));
+    assert.match(tutto, /Dettaglio dei lavori/, templateId);
+    assert.match(tutto, /2\.440,00 €/, templateId);
+  }
+  const capitolato = await rileggi(await generateSerenoPdfBuffer(preventivo(), null, { ...OPZIONI, kind: "capitolato" }));
+  assert.match(capitolato.pagine[0]!, /CAPITOLATO TECNICO/);
+  const bozza = await rileggi(await generateSerenoPdfBuffer(preventivo({ status: "draft" }), null, { ...OPZIONI, draft: true }));
+  assert.match(bozza.tutto, /Documento provvisorio/);
+  const difficile = preventivo({
+    capitoli: [capitolo("A", "Cappotto", [["Cappotto termico ≥ 12 cm → facciata nord 👍 ㎡", "mq", 1250.5, 987.65], ["Relazione. " + "Descrizione molto lunga della lavorazione. ".repeat(120), "a forfait", 1, 150]])],
+    subtotale: "1235206.33", ivaValore: "271745.39", totale: "1506951.72",
+    clientData: { nome: "Amministrazione Condominiale Studio Associato Bianchi Verdi Neri & Partners" },
+  });
+  const { pagine, tutto } = await rileggi(await generateSerenoPdfBuffer(difficile, null, OPZIONI));
+  assert.ok(pagine.length >= 2, "la voce lunghissima va su più pagine invece di sparire");
+  assert.match(tutto, /1\.506\.951,72 €/);
+  assert.match(tutto, />= 12 cm -> facciata nord/);
+}, RENDER_MS);
+
+// ── L'interruttore ────────────────────────────────────────────────────────────
+
+test("in produzione resta il PDF di sempre finché il titolare non dà il via", () => {
+  // Riga 91 del piano: il nuovo PDF va in linea solo col sì del titolare. Quel giorno si cambia
+  // QUOTE_PDF_LOOK_LIVE in quotes/pdfLook.ts e, insieme, questa riga.
+  assert.equal(QUOTE_PDF_LOOK_LIVE, "classico");
+  assert.equal(quotePdfLook(), QUOTE_PDF_LOOK_LIVE);
+  process.env.QUOTE_PDF_LOOK = "sereno";
+  assert.equal(quotePdfLook(), "sereno");
+  process.env.QUOTE_PDF_LOOK = "classico";
+  assert.equal(quotePdfLook(), "classico");
+  process.env.QUOTE_PDF_LOOK = "altro";
+  assert.equal(quotePdfLook(), QUOTE_PDF_LOOK_LIVE);
+});
+
+test("le stesse due funzioni di sempre danno il PDF vecchio o il nuovo secondo l'interruttore", async () => {
+  const vecchio = await rileggi(await generateQuotePdfBuffer(preventivo(), null, false));
+  assert.match(vecchio.tutto, /COMPUTO METRICO ESTIMATIVO/);
+  assert.ok(!/Dettaglio dei lavori/.test(vecchio.tutto));
+
+  process.env.QUOTE_PDF_LOOK = "sereno";
+  const nuovo = await rileggi(await generateQuotePdfBuffer(preventivo(), null, false));
+  assert.match(nuovo.tutto, /Dettaglio dei lavori/);
+  assert.ok(!/COMPUTO METRICO/.test(nuovo.tutto));
+  assert.ok(!/Documento provvisorio/.test(nuovo.tutto));
+  const bozza = await rileggi(await generateQuotePdfBuffer(preventivo(), null, true));
+  assert.match(bozza.tutto, /Documento provvisorio/, "la filigrana segue lo stesso parametro di prima");
+  const capitolato = await rileggi(await generateCapitolatoPdfBuffer(preventivo({ status: "draft" }), null));
+  assert.match(capitolato.pagine[0]!, /CAPITOLATO TECNICO/);
+  assert.match(capitolato.tutto, /Documento provvisorio/, "il capitolato di un preventivo non sbloccato resta una bozza");
+}, RENDER_MS);

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "route-matrix": "node scripts/route-matrix.ts --write",
     "prezzario-motore": "node scripts/prezzario-motore.ts --write",
+    "pdf-fonts": "node scripts/pdf-fonts.ts",
     "email-dns-check": "node scripts/email-dns-check.ts",
     "csp-hashes": "tsx scripts/csp-hashes.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
@@ -61,6 +62,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@fontsource/plus-jakarta-sans": "5.3.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",

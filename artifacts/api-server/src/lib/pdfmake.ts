@@ -1,5 +1,6 @@
 import pdfmake from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
+import { SERENO_FONT_FILES } from "../quotes/pdfFonts.generated.js";
 
 // pdfmake's default export is ONE shared object. Until Phase 63 each PDF
 // module (quotes, WhatsApp quote, invoices, contracts) assigned its own
@@ -13,6 +14,7 @@ export type PdfMakeInstance = {
   fonts: Record<string, Record<string, string>>;
   createPdf(docDef: TDocumentDefinitions): { getBuffer(): Promise<Buffer> };
   setUrlAccessPolicy(policy: (url: string) => boolean): void;
+  virtualfs: { writeFileSync(filename: string, content: Buffer): void };
 };
 
 const HELVETICA = { normal: "Helvetica", bold: "Helvetica-Bold", italics: "Helvetica-Oblique", bolditalics: "Helvetica-BoldOblique" };
@@ -22,6 +24,10 @@ const PDF_FONTS: Record<string, Record<string, string>> = {
   Roboto: HELVETICA, // pdfmake's default font name, mapped onto the built-in Helvetica
   Helvetica: HELVETICA,
   Serif: TIMES, // contracts
+  // DOC-1: Plus Jakarta Sans, il carattere del look «Sereno» (quotes/pdfSereno.ts). Due famiglie perché pdfmake
+  // ne conosce due pesi per famiglia: Sereno = 400/700, SerenoMedio = 500/600. Il corsivo non c'è: resta dritto.
+  Sereno: { normal: "pjs-400.woff", bold: "pjs-700.woff", italics: "pjs-400.woff", bolditalics: "pjs-700.woff" },
+  SerenoMedio: { normal: "pjs-500.woff", bold: "pjs-600.woff", italics: "pjs-500.woff", bolditalics: "pjs-600.woff" },
 };
 
 // V2-6 — AI Act art. 50(2): i documenti generati o assistiti dall'IA portano
@@ -58,6 +64,8 @@ export function getPdfmake(): PdfMakeInstance {
   if (_instance) return _instance;
   const lib = pdfmake as unknown as PdfMakeInstance;
   lib.fonts = PDF_FONTS;
+  // I file del carattere stanno nel bundle (pdfFonts.generated.ts) e si danno a pdfmake dalla memoria: niente letture da disco.
+  for (const [name, base64] of Object.entries(SERENO_FONT_FILES)) lib.virtualfs.writeFileSync(name, Buffer.from(base64, "base64"));
   // SEC-3: every image we embed is already a data: URI (logo, signature) and
   // the fonts are the PDF built-ins, so pdfmake never needs the network. Deny
   // every http(s) URL: a value that slipped through as a URL would otherwise
