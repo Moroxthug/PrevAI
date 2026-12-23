@@ -94,12 +94,11 @@ async function lintPdf(file: string, buf: Buffer): Promise<string[]> {
     // le bozze portano al suo posto DOCUMENTO PROVVISORIO, il capitolato ha il proprio piè di pagina.
     const isQuoteFinal = want === "ai" && !file.includes("watermark") && !file.includes("capitolato");
     if (isQuoteFinal && !/intelligenza artificiale/.test(text)) problems.push("manca la riga IA a piè di pagina");
-    // DOC-1 — il look «Sereno»: un formato solo per gli importi, niente titolo predefinito, firme presenti.
+    // DOC-1 — il look «Sereno»: un formato solo per gli importi, il computo metrico e le firme presenti.
     if (file.startsWith("quote-sereno-")) {
       const bad = text.match(/\d{4,},\d{2}/);
       if (bad) problems.push(`importo senza punto delle migliaia: "${bad[0]}"`);
-      if (/COMPUTO METRICO|ANALISI ECONOMICA/i.test(text)) problems.push("titolo predefinito stampato");
-      if (!/Dettaglio dei lavori/.test(text)) problems.push("manca il dettaglio dei lavori");
+      if (!/Computo metrico estimativo/.test(text)) problems.push("manca il computo metrico estimativo");
       if (!/Firma del cliente|Accettato online/.test(text)) problems.push("manca l'accettazione");
     }
   } finally {

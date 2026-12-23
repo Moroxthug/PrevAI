@@ -191,8 +191,10 @@ export type SerenoModel = {
   number: string;
   date: string;
   validUntil: string | null;
+  /** Il titolo del lavoro («Intervento di … – Milano (MI)»). Se il lavoro non ha un titolo suo, è il titolo del documento. */
   title: string;
-  subtitle: string;
+  /** Il titolo del documento, sopra quello del lavoro: «Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale» o quello scritto dall'impresa. */
+  documentTitle: string;
   subject: string;
   company: { name: string; lines: string[]; logo: string | null };
   client: { name: string; lines: string[] };
@@ -233,6 +235,9 @@ const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.s
 // Le parole sono quelle legali di sempre (lib/config e quotes/i18n): qui cambiano solo le maiuscole.
 const NB = sentence(QUOTE_NB.replace(/^N\.B\.\s*/i, ""));
 const LEGAL_DRAFT = sentence(qt("provisional"));
+// Anche i nomi delle due sezioni sono quelli del PDF di sempre («1. RIEPILOGO», «2. COMPUTO METRICO ESTIMATIVO»), senza il numero.
+const SECTION_SUMMARY = sentence(qt("summary").replace(/^\d+\.\s*/, ""));
+const SECTION_DETAIL = sentence(qt("detailedBoq").replace(/^\d+\.\s*/, ""));
 
 function chapterCode(template: SerenoTemplate, cap: QuoteChapter, ci: number): string {
   if (template === "arosio") return String(ci + 1).padStart(2, "0");
@@ -274,14 +279,16 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
   const days = validityDays(quote.note);
   const validUntil = days ? fmtDateLong(new Date(date.getTime() + days * 86_400_000)) : null;
 
-  // Titoli: il titolo predefinito («Analisi Economica e Computo Metrico Prezzato») non dice niente al cliente; uno scritto dall'impresa resta.
-  const riga1 = pdfText(quote.titoloPreventivoRiga1).trim();
+  // Titoli, come nel PDF di sempre: la prima riga è il titolo del documento («Analisi Economica e Computo
+  // Metrico Prezzato», «Offerta Commerciale», o quello scritto dall'impresa), la seconda il titolo del lavoro.
+  // Il titolo predefinito di QuoteAI rimasto su qualche riga importata diventa quello italiano.
+  const riga1Raw = pdfText(quote.titoloPreventivoRiga1).trim();
+  const riga1 = riga1Raw && riga1Raw !== QUOTEAI_DEFAULT_TITLE ? riga1Raw : QUOTE_DEFAULT_TITLE;
   // I preventivi vecchi possono avere nel titolo il segnaposto «– [Comune] ([Prov])»: qui non si stampa.
   const riga2 = stripLocationPlaceholder(pdfText(quote.titoloPreventivoRiga2));
-  const riga1Own = !!riga1 && riga1 !== QUOTE_DEFAULT_TITLE && riga1 !== QUOTEAI_DEFAULT_TITLE;
   const label = opts.kind === "capitolato" ? "Capitolato tecnico" : template === "mariagrazia" ? "Offerta" : "Preventivo";
-  const title = riga2 || (riga1Own ? riga1 : label);
-  const subtitle = riga2 && riga1Own ? riga1 : "";
+  const title = riga2 || riga1;
+  const documentTitle = riga2 && riga2.toLowerCase() !== riga1.toLowerCase() ? riga1 : "";
   const subjectRaw = pdfText(quote.descrizioneGenerale).trim();
   const subject = subjectRaw && subjectRaw.toLowerCase() !== title.toLowerCase() ? subjectRaw : "";
 
@@ -339,7 +346,7 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
     date: fmtDateLong(date),
     validUntil,
     title,
-    subtitle,
+    documentTitle,
     subject,
     company: { name: companyName, lines: companyLines, logo },
     client: { name: pdfText(clientData.nome).trim(), lines: clientLines },
@@ -429,7 +436,7 @@ function firstPageHead(m: SerenoModel): Content[] {
       columnGap: 20,
     } as Content,
     { ...(rule() as object), margin: M(0, 16, 0, 20) } as Content,
-    ...(m.subtitle ? [{ text: m.subtitle, fontSize: 9.5, color: MUTED, margin: M(0, 0, 0, 3) } as Content] : []),
+    ...(m.documentTitle ? [{ text: m.documentTitle, font: "SerenoMedio", bold: true, fontSize: 11, color: INK, margin: M(0, 0, 0, 5) } as Content] : []),
     { text: m.title, fontSize: titleSize(m.title), bold: true, color: INK, lineHeight: 1.1 } as Content,
     ...(m.subject ? [{ text: m.subject, fontSize: 9.5, color: TEXT, lineHeight: 1.35, margin: M(0, 8, 0, 0) } as Content] : []),
   ];
@@ -496,7 +503,7 @@ function summary(m: SerenoModel, keep: Keep): Content[] {
   // Sotto il titolo deve starci almeno la prima riga (col suo eventuale commento).
   keep.set("riepilogo", 10 * LINE_H + 8 * LINE_H + 2 + 12);
   return [
-    heading("Riepilogo", 20, "riepilogo"),
+    heading(SECTION_SUMMARY, 20, "riepilogo"),
     { table: { widths: [22, "*", "auto"], dontBreakRows: true, body }, layout: thinRows(body.length, { top: true, bottom: false }) } as Content,
   ];
 }
@@ -604,7 +611,7 @@ function detail(m: SerenoModel, keep: Keep): Content[] {
   const rowH = line ? linesOf(line.title, 9.5, descW) * 9.5 * LINE_H * DESC_LH + (line.detail ? 2 + linesOf(line.detail, 8.5, descW) * 8.5 * LINE_H * 1.25 : 0) + ROW_PAD * 2 : 0;
   keep.set("dettaglio", titleH + headH + rowH + 3);
   return [
-    heading("Dettaglio dei lavori", 22, "dettaglio"),
+    heading(SECTION_DETAIL, 22, "dettaglio"),
     ...(m.template === "mariagrazia" ? [flatTable(m, widths)] : m.chapters.map((c) => chapterTable(c, widths, many))),
   ];
 }
@@ -714,7 +721,7 @@ export function serenoDoc(m: SerenoModel): TDocumentDefinitions {
     pageSize: "A4",
     pageMargins: [MX, MT, MX, MB],
     defaultStyle: { font: "Sereno", fontSize: 9.5, color: TEXT, fontFeatures: PLAIN },
-    // «Riepilogo» e «Dettaglio dei lavori» non restano soli in fondo a una pagina: se sotto il titolo non c'è
+    // «Riepilogo» e «Computo metrico estimativo» non restano soli in fondo a una pagina: se sotto il titolo non c'è
     // posto per l'inizio di quello che introduce, il titolo va a capo pagina con lui. (Gli altri titoli stanno
     // in un blocco che non si spezza. pdfmake non sa dire dove finisce una riga di tabella spostata, quindi
     // il posto che serve si stima: vedi `keep`.)

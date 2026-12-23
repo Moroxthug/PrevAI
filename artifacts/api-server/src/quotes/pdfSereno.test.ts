@@ -182,14 +182,20 @@ test("senza una validità scritta nella nota, in prima pagina non se ne inventa 
   assert.equal(modello({ note: "" }).validUntil, null);
 });
 
-test("il titolo è quello del lavoro; il titolo predefinito non si stampa, uno scritto dall'impresa sì", () => {
+test("i due titoli del PDF di sempre: il titolo del documento e, sotto, il titolo del lavoro", () => {
   const m = modello();
+  assert.equal(m.documentTitle, "Analisi Economica e Computo Metrico Prezzato");
   assert.equal(m.title, "Rifacimento bagno – Milano (MI)");
-  assert.equal(m.subtitle, "");
   assert.equal(m.subject, "Demolizione e rifacimento completo del bagno padronale.");
-  const proprio = modello({ titoloPreventivoRiga1: "Offerta per il condominio" });
-  assert.equal(proprio.subtitle, "Offerta per il condominio");
-  assert.equal(modello({ titoloPreventivoRiga2: "" }).title, "Preventivo");
+  const scritto = testi(serenoDoc(m).content);
+  assert.ok(scritto.indexOf(m.documentTitle) >= 0 && scritto.indexOf(m.documentTitle) < scritto.indexOf(m.title), "prima il titolo del documento, poi quello del lavoro");
+  assert.equal(modello({ titoloPreventivoRiga1: "Offerta Commerciale" }).documentTitle, "Offerta Commerciale");
+  assert.equal(modello({ titoloPreventivoRiga1: "Offerta per il condominio" }).documentTitle, "Offerta per il condominio");
+  assert.equal(modello({ titoloPreventivoRiga1: "" }).documentTitle, QUOTE_DEFAULT_TITLE, "senza un titolo scritto vale quello predefinito, come prima");
+  assert.equal(modello({ titoloPreventivoRiga1: "Project Quote & Itemized Estimate" }).documentTitle, QUOTE_DEFAULT_TITLE);
+  const senzaLavoro = modello({ titoloPreventivoRiga2: "" });
+  assert.equal(senzaLavoro.title, QUOTE_DEFAULT_TITLE, "senza un titolo del lavoro, il titolo è quello del documento");
+  assert.equal(senzaLavoro.documentTitle, "");
   assert.equal(modello({ titoloPreventivoRiga2: "Intervento di fabbro – [Comune] ([Prov])" }).title, "Intervento di fabbro", "il segnaposto dei preventivi vecchi non si stampa");
   assert.equal(modello({ descrizioneGenerale: "Rifacimento bagno – Milano (MI)" }).subject, "", "l'oggetto uguale al titolo non si ripete");
 });
@@ -218,6 +224,20 @@ test("le voci: unità in minuscolo, prima riga come titolo, importi in un format
   assert.equal(b!.lines[0]!.unit, "mq");
   assert.equal(a!.note, "", "«Voce ordinaria» è un riempitivo: non si stampa");
   assert.equal(b!.note, "Materiale scelto dal cliente");
+});
+
+test("una voce col titolo e la descrizione da capitolato: restano tutti e due, il titolo in evidenza", () => {
+  const capitolatoTesto = "Demolizione e rimozione di pavimentazione esistente in piastrelle ceramiche compreso il distacco mediante scalpellatura meccanica e la rimozione del massetto di allettamento per uno spessore medio di 5 cm. Compresi il carico, il trasporto e lo smaltimento del materiale di risulta presso discarica autorizzata secondo D.Lgs. 152/2006. Esclusi lavori di ripristino strutturale del sottofondo e impermeabilizzazioni.";
+  const m = modello({ templateId: "arosio", capitoli: [capitolo("A", "Demolizioni", [["Demolizione pavimento\n" + capitolatoTesto, "mq", 20, 28], [capitolatoTesto, "mq", 20, 28]])] });
+  const [conTitolo, soloTesto] = m.chapters[0]!.lines;
+  assert.equal(conTitolo!.title, "Demolizione pavimento");
+  assert.equal(conTitolo!.detail, capitolatoTesto, "la descrizione da capitolato resta intera, sotto il titolo della voce");
+  assert.equal(soloTesto!.title, capitolatoTesto, "una voce scritta in un paragrafo solo resta com'è");
+  assert.equal(soloTesto!.detail, "");
+  const cella = trova(serenoDoc(m).content, (n) => Array.isArray(n.stack) && testi(n.stack)[0] === "Demolizione pavimento")!.stack as { text: string; bold?: boolean; fontSize: number }[];
+  assert.equal(cella[0]!.bold, true, "il titolo della voce è in grassetto");
+  assert.equal(cella[1]!.text, capitolatoTesto);
+  assert.ok(cella[1]!.fontSize >= 8.5, "il capitolato si legge: non più piccolo di 8,5 (nel PDF di prima era 7)");
 });
 
 test("sconto e operazione senza IVA", () => {
@@ -304,7 +324,7 @@ test("una voce non si spezza fra due pagine e l'intestazione del capitolo non re
   // Una descrizione più lunga di una pagina deve potersi spezzare, altrimenti non si vedrebbe.
   const lunga = serenoDoc(modello({ capitoli: [capitolo("A", "Relazione", [["Parola ".repeat(400), "a.c.", 1, 100]])] }));
   assert.equal((trova(lunga.content, (n) => !!n.table && testi(n).includes("Descrizione"))!.table as { dontBreakRows: boolean }).dontBreakRows, false);
-  assert.equal(typeof doc.pageBreakBefore, "function", "«Riepilogo» e «Dettaglio dei lavori» non restano soli in fondo a una pagina");
+  assert.equal(typeof doc.pageBreakBefore, "function", "«Riepilogo» e «Computo metrico estimativo» non restano soli in fondo a una pagina");
 });
 
 test("un carattere solo per lettere e numeri, bozza con la filigrana", () => {
@@ -334,7 +354,9 @@ test("il PDF vero: totale e validità in prima pagina, testo che si può cercare
   assert.match(tutto, /saldo a fine lavori/, "«fi» resta due lettere: in Firefox si trova e si copia");
   assert.match(tutto, /Firma del cliente/);
   assert.ok(!/\d{4,},\d{2}/.test(tutto), "nessun importo senza il punto delle migliaia");
-  assert.ok(!/ANALISI ECONOMICA|COMPUTO METRICO/i.test(tutto), "il titolo predefinito non si stampa");
+  assert.match(pagine[0]!, /Analisi Economica e Computo Metrico Prezzato Rifacimento bagno/, "titolo del documento e titolo del lavoro, uno sotto l'altro");
+  assert.match(tutto, /Riepilogo/);
+  assert.match(tutto, /Computo metrico estimativo/);
   assert.match(String(info.Keywords ?? ""), /AI Act art\. 50/);
   assert.match(tutto, /intelligenza artificiale/);
   assert.match(tutto, new RegExp(`Pagina 1 di ${pagine.length}`));
@@ -343,7 +365,7 @@ test("il PDF vero: totale e validità in prima pagina, testo che si può cercare
 test("il PDF vero con i tre modelli, il capitolato, la bozza e un testo difficile", async () => {
   for (const templateId of ["standard", "arosio", "mariagrazia"]) {
     const { tutto } = await rileggi(await generateSerenoPdfBuffer(preventivo({ templateId }), null, OPZIONI));
-    assert.match(tutto, /Dettaglio dei lavori/, templateId);
+    assert.match(tutto, /Computo metrico estimativo/, templateId);
     assert.match(tutto, /2\.440,00 €/, templateId);
   }
   const capitolato = await rileggi(await generateSerenoPdfBuffer(preventivo(), null, { ...OPZIONI, kind: "capitolato" }));
@@ -378,13 +400,14 @@ test("in produzione resta il PDF di sempre finché il titolare non dà il via", 
 
 test("le stesse due funzioni di sempre danno il PDF vecchio o il nuovo secondo l'interruttore", async () => {
   const vecchio = await rileggi(await generateQuotePdfBuffer(preventivo(), null, false));
-  assert.match(vecchio.tutto, /COMPUTO METRICO ESTIMATIVO/);
-  assert.ok(!/Dettaglio dei lavori/.test(vecchio.tutto));
+  assert.match(vecchio.tutto, /2\. COMPUTO METRICO ESTIMATIVO/);
+  assert.ok(!/Valido fino al/.test(vecchio.tutto));
 
   process.env.QUOTE_PDF_LOOK = "sereno";
   const nuovo = await rileggi(await generateQuotePdfBuffer(preventivo(), null, false));
-  assert.match(nuovo.tutto, /Dettaglio dei lavori/);
-  assert.ok(!/COMPUTO METRICO/.test(nuovo.tutto));
+  assert.match(nuovo.tutto, /Computo metrico estimativo/);
+  assert.match(nuovo.tutto, /Valido fino al/);
+  assert.ok(!/2\. COMPUTO METRICO ESTIMATIVO/.test(nuovo.tutto));
   assert.ok(!/Documento provvisorio/.test(nuovo.tutto));
   const bozza = await rileggi(await generateQuotePdfBuffer(preventivo(), null, true));
   assert.match(bozza.tutto, /Documento provvisorio/, "la filigrana segue lo stesso parametro di prima");
