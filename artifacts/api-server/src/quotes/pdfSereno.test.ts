@@ -8,7 +8,7 @@ import { QUOTE_DEFAULT_TITLE } from "@workspace/config";
 import { QUOTE_PDF_LOOK_LIVE, quotePdfLook } from "./pdfLook.js";
 import { generateQuotePdfBuffer, generateCapitolatoPdfBuffer, type QuoteRow } from "./pdf.js";
 import {
-  eur, qty, unitLabel, pdfText, pdfLogo, quoteNumberAndDate, validityDays, textWidth,
+  eur, qty, unitLabel, pdfText, pdfLogo, quoteNumberAndDate, validityDays, textWidth, balanced,
   serenoModel, serenoDoc, generateSerenoPdfBuffer, type SerenoOptions,
 } from "./pdfSereno.js";
 
@@ -182,22 +182,29 @@ test("senza una validità scritta nella nota, in prima pagina non se ne inventa 
   assert.equal(modello({ note: "" }).validUntil, null);
 });
 
-test("i due titoli del PDF di sempre: il titolo del documento e, sotto, il titolo del lavoro", () => {
+test("l'intestazione è quella del PDF di sempre e del foglio dell'editor: titolo del documento e, sotto, piccolo, il titolo del lavoro", () => {
   const m = modello();
   assert.equal(m.documentTitle, "Analisi Economica e Computo Metrico Prezzato");
-  assert.equal(m.title, "Rifacimento bagno – Milano (MI)");
-  assert.equal(m.subject, "Demolizione e rifacimento completo del bagno padronale.");
-  const scritto = testi(serenoDoc(m).content);
-  assert.ok(scritto.indexOf(m.documentTitle) >= 0 && scritto.indexOf(m.documentTitle) < scritto.indexOf(m.title), "prima il titolo del documento, poi quello del lavoro");
+  assert.equal(m.jobTitle, "Rifacimento bagno – Milano (MI)");
+  const doc = serenoDoc(m);
+  const scritto = testi(doc.content);
+  const maiuscolo = "ANALISI ECONOMICA E COMPUTO METRICO PREZZATO";
+  assert.ok(scritto.indexOf(maiuscolo) >= 0 && scritto.indexOf(maiuscolo) < scritto.indexOf(m.jobTitle), "prima il titolo del documento, in maiuscolo, poi quello del lavoro");
+  const titolo = trova(doc.content, (n) => n.text === maiuscolo)!;
+  const lavoro = trova(doc.content, (n) => n.text === m.jobTitle)!;
+  assert.equal(titolo.alignment, "center");
+  assert.equal(lavoro.alignment, "center");
+  assert.ok((lavoro.fontSize as number) < (titolo.fontSize as number) && (titolo.fontSize as number) <= 12, "niente titolone: il titolo del lavoro è più piccolo di quello del documento");
+  assert.ok(!scritto.includes("Demolizione e rifacimento completo del bagno padronale."), "la descrizione generale non si stampa, come nel PDF di sempre");
   assert.equal(modello({ titoloPreventivoRiga1: "Offerta Commerciale" }).documentTitle, "Offerta Commerciale");
   assert.equal(modello({ titoloPreventivoRiga1: "Offerta per il condominio" }).documentTitle, "Offerta per il condominio");
   assert.equal(modello({ titoloPreventivoRiga1: "" }).documentTitle, QUOTE_DEFAULT_TITLE, "senza un titolo scritto vale quello predefinito, come prima");
   assert.equal(modello({ titoloPreventivoRiga1: "Project Quote & Itemized Estimate" }).documentTitle, QUOTE_DEFAULT_TITLE);
   const senzaLavoro = modello({ titoloPreventivoRiga2: "" });
-  assert.equal(senzaLavoro.title, QUOTE_DEFAULT_TITLE, "senza un titolo del lavoro, il titolo è quello del documento");
-  assert.equal(senzaLavoro.documentTitle, "");
-  assert.equal(modello({ titoloPreventivoRiga2: "Intervento di fabbro – [Comune] ([Prov])" }).title, "Intervento di fabbro", "il segnaposto dei preventivi vecchi non si stampa");
-  assert.equal(modello({ descrizioneGenerale: "Rifacimento bagno – Milano (MI)" }).subject, "", "l'oggetto uguale al titolo non si ripete");
+  assert.equal(senzaLavoro.documentTitle, QUOTE_DEFAULT_TITLE, "senza un titolo del lavoro resta il titolo del documento");
+  assert.equal(senzaLavoro.jobTitle, "");
+  assert.equal(modello({ titoloPreventivoRiga2: "Intervento di fabbro – [Comune] ([Prov])" }).jobTitle, "Intervento di fabbro", "il segnaposto dei preventivi vecchi non si stampa");
+  assert.equal(modello({ titoloPreventivoRiga1: "Offerta Commerciale", titoloPreventivoRiga2: "offerta commerciale" }).jobTitle, "", "un titolo del lavoro uguale a quello del documento non si ripete");
 });
 
 test("il modello scelto nell'editor si vede nel PDF", () => {
@@ -240,6 +247,16 @@ test("una voce col titolo e la descrizione da capitolato: restano tutti e due, i
   assert.ok(cella[1]!.fontSize >= 8.5, "il capitolato si legge: non più piccolo di 8,5 (nel PDF di prima era 7)");
 });
 
+test("un titolo del lavoro su due righe le prende lunghe uguali; corto, resta com'è", () => {
+  assert.equal(balanced("Rifacimento bagno – Milano (MI)", 10, 500), "Rifacimento bagno – Milano (MI)");
+  const lungo = "Intervento di Allestimento cantiere, montaggio strutture, stonacatura, intonacatura e rinforzo muro – Milano (MI)";
+  const [a, b, ...altro] = balanced(lungo, 10, 503).split("\n");
+  assert.equal(altro.length, 0);
+  assert.equal(`${a} ${b}`, lungo, "non cambia una parola");
+  assert.ok(Math.abs(a!.length - b!.length) < 20, `righe sbilanciate: «${a}» / «${b}»`);
+  assert.ok(!b!.startsWith("–"), "il trattino del luogo non apre la seconda riga");
+});
+
 test("sconto e operazione senza IVA", () => {
   const m = modello({ sconto: { percentuale: 5, importoScontato: 1900 }, ivaPercentuale: "0", ivaValore: "0", totale: "1900.00" });
   assert.deepEqual(m.totalRows, [
@@ -259,8 +276,10 @@ test("niente frasi in maiuscolo: le condizioni restano come sono state scritte",
   assert.deepEqual(m.exclusions, ["Ponteggi"]);
   const scritto = testi(serenoDoc(m).content);
   assert.ok(scritto.includes("Ogni lavorazione richiesta e non inclusa nel presente preventivo sarà oggetto di preventivazione e pagamento separati."));
-  // Le sole scritte in maiuscolo sono le etichette piccole (CLIENTE, TOTALE IVA INCLUSA): mai una frase.
-  for (const t of scritto) assert.ok(!/^[^a-zà-ù]*[A-ZÀ-Ù][^a-zà-ù]{24,}$/.test(t), `frase tutta in maiuscolo: ${t}`);
+  // Le sole scritte in maiuscolo sono le etichette piccole (CLIENTE, TOTALE IVA INCLUSA) e il titolo del
+  // documento, che è in maiuscolo anche nel PDF di sempre e nel foglio dell'editor: mai una frase.
+  const titolo = m.documentTitle.toLocaleUpperCase("it-IT");
+  for (const t of scritto) assert.ok(t === titolo || !/^[^a-zà-ù]*[A-ZÀ-Ù][^a-zà-ù]{24,}$/.test(t), `frase tutta in maiuscolo: ${t}`);
 });
 
 test("la nota che dice solo la validità non si ripete in fondo; una nota vera sì", () => {
@@ -354,7 +373,8 @@ test("il PDF vero: totale e validità in prima pagina, testo che si può cercare
   assert.match(tutto, /saldo a fine lavori/, "«fi» resta due lettere: in Firefox si trova e si copia");
   assert.match(tutto, /Firma del cliente/);
   assert.ok(!/\d{4,},\d{2}/.test(tutto), "nessun importo senza il punto delle migliaia");
-  assert.match(pagine[0]!, /Analisi Economica e Computo Metrico Prezzato Rifacimento bagno/, "titolo del documento e titolo del lavoro, uno sotto l'altro");
+  assert.match(pagine[0]!, /ANALISI ECONOMICA E COMPUTO METRICO PREZZATO\s+Rifacimento bagno/, "titolo del documento e titolo del lavoro, uno sotto l'altro");
+  assert.ok(!/Demolizione e rifacimento completo del bagno padronale/.test(tutto), "la descrizione generale non si stampa");
   assert.match(tutto, /Riepilogo/);
   assert.match(tutto, /Computo metrico estimativo/);
   assert.match(String(info.Keywords ?? ""), /AI Act art\. 50/);

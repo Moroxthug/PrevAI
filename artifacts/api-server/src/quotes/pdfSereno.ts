@@ -191,11 +191,10 @@ export type SerenoModel = {
   number: string;
   date: string;
   validUntil: string | null;
-  /** Il titolo del lavoro («Intervento di … – Milano (MI)»). Se il lavoro non ha un titolo suo, è il titolo del documento. */
-  title: string;
-  /** Il titolo del documento, sopra quello del lavoro: «Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale» o quello scritto dall'impresa. */
+  /** Il titolo del documento: «Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale» o quello scritto dall'impresa. C'è sempre. */
   documentTitle: string;
-  subject: string;
+  /** Il titolo del lavoro («Rifacimento bagno – Milano (MI)»), piccolo sotto quello del documento; vuoto se il preventivo non ne ha uno. */
+  jobTitle: string;
   company: { name: string; lines: string[]; logo: string | null };
   client: { name: string; lines: string[] };
   chapters: SerenoChapter[];
@@ -279,18 +278,18 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
   const days = validityDays(quote.note);
   const validUntil = days ? fmtDateLong(new Date(date.getTime() + days * 86_400_000)) : null;
 
-  // Titoli, come nel PDF di sempre: la prima riga è il titolo del documento («Analisi Economica e Computo
-  // Metrico Prezzato», «Offerta Commerciale», o quello scritto dall'impresa), la seconda il titolo del lavoro.
+  // Titoli, come nel PDF di sempre e nel foglio dell'editor («il PDF finale rispecchia questo stile»): la prima
+  // riga è il titolo del documento («Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale», o
+  // quello scritto dall'impresa), la seconda, piccola, il titolo del lavoro. La descrizione generale non si
+  // stampa: il PDF di sempre non l'ha mai stampata, e ripete il titolo.
   // Il titolo predefinito di QuoteAI rimasto su qualche riga importata diventa quello italiano.
   const riga1Raw = pdfText(quote.titoloPreventivoRiga1).trim();
   const riga1 = riga1Raw && riga1Raw !== QUOTEAI_DEFAULT_TITLE ? riga1Raw : QUOTE_DEFAULT_TITLE;
   // I preventivi vecchi possono avere nel titolo il segnaposto «– [Comune] ([Prov])»: qui non si stampa.
   const riga2 = stripLocationPlaceholder(pdfText(quote.titoloPreventivoRiga2));
   const label = opts.kind === "capitolato" ? "Capitolato tecnico" : template === "mariagrazia" ? "Offerta" : "Preventivo";
-  const title = riga2 || riga1;
-  const documentTitle = riga2 && riga2.toLowerCase() !== riga1.toLowerCase() ? riga1 : "";
-  const subjectRaw = pdfText(quote.descrizioneGenerale).trim();
-  const subject = subjectRaw && subjectRaw.toLowerCase() !== title.toLowerCase() ? subjectRaw : "";
+  const documentTitle = riga1;
+  const jobTitle = riga2 && riga2.toLowerCase() !== riga1.toLowerCase() ? riga2 : "";
 
   // Voci
   let flat = 0;
@@ -345,9 +344,8 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
     number,
     date: fmtDateLong(date),
     validUntil,
-    title,
     documentTitle,
-    subject,
+    jobTitle,
     company: { name: companyName, lines: companyLines, logo },
     client: { name: pdfText(clientData.nome).trim(), lines: clientLines },
     chapters,
@@ -401,13 +399,27 @@ function linesOf(text: string, size: number, width: number): number {
 }
 
 /** Il titolo del lavoro: grande se è corto, più piccolo se è una frase intera (quelli scritti dall'IA spesso lo sono). */
-function titleSize(title: string): number {
-  return title.length <= 34 ? 21 : title.length <= 72 ? 17 : 14.5;
-}
-
 /** La cifra grande del totale si restringe quando è lunga, così non esce dal riquadro. */
 function totalSize(total: string): number {
   return total.length <= 11 ? 23 : total.length <= 13 ? 20 : 17;
+}
+
+/**
+ * Un titolo al centro che va su due righe le prende lunghe uguali: senza, l'ultima parola («Milano (MI)»)
+ * resta sola sulla seconda. Se sta in una riga, o ne servono più di due, resta com'è.
+ */
+export function balanced(text: string, size: number, width: number): string {
+  const full = textWidth(text, size);
+  if (full <= width * 0.97 || full > width * 1.9) return text;
+  let best = -1;
+  let bestGap = Infinity;
+  for (let i = text.indexOf(" "); i > 0; i = text.indexOf(" ", i + 1)) {
+    // Il trattino che introduce il luogo resta con quello che lo segue: «… muro / – Milano (MI)» no.
+    if (/^[–-]$/.test(text.slice(i + 1, i + 2)) && text[i + 2] === " ") continue;
+    const gap = Math.abs(textWidth(text.slice(0, i), size) - textWidth(text.slice(i + 1), size));
+    if (gap < bestGap) { bestGap = gap; best = i; }
+  }
+  return best < 0 ? text : `${text.slice(0, best)}\n${text.slice(best + 1)}`;
 }
 
 function firstPageHead(m: SerenoModel): Content[] {
@@ -436,9 +448,10 @@ function firstPageHead(m: SerenoModel): Content[] {
       columnGap: 20,
     } as Content,
     { ...(rule() as object), margin: M(0, 16, 0, 20) } as Content,
-    ...(m.documentTitle ? [{ text: m.documentTitle, font: "SerenoMedio", bold: true, fontSize: 11, color: INK, margin: M(0, 0, 0, 5) } as Content] : []),
-    { text: m.title, fontSize: titleSize(m.title), bold: true, color: INK, lineHeight: 1.1 } as Content,
-    ...(m.subject ? [{ text: m.subject, fontSize: 9.5, color: TEXT, lineHeight: 1.35, margin: M(0, 8, 0, 0) } as Content] : []),
+    // Come «.paper-title» nel foglio dell'editor: il titolo del documento al centro, in maiuscolo e spaziato;
+    // sotto, piccolo, il titolo del lavoro. Niente titolone e niente paragrafo: è un preventivo, non una relazione.
+    { text: m.documentTitle.toLocaleUpperCase("it-IT"), font: "SerenoMedio", bold: true, fontSize: 11.5, color: INK, alignment: "center", characterSpacing: 0.6, lineHeight: 1.15 } as Content,
+    ...(m.jobTitle ? [{ text: balanced(m.jobTitle, 10, W), font: "SerenoMedio", fontSize: 10, color: MUTED, alignment: "center", lineHeight: 1.25, margin: M(0, 3, 0, 0) } as Content] : []),
   ];
 }
 
