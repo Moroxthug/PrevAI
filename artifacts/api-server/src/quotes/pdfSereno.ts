@@ -1,9 +1,10 @@
 // DOC-1 — il PDF del preventivo nel look «Sereno» (bianco, un solo carattere,
-// viola solo come tinta). Sostituisce il disegno di quotes/pdf.ts quando
+// righe sottili). Sostituisce il disegno di quotes/pdf.ts quando
 // `quotePdfLook()` dice "sereno"; finché il titolare non dà il via resta spento
 // e in produzione esce il PDF di sempre.
 //
-// Cosa cambia per chi lo riceve: il totale e la validità sono in prima pagina;
+// Ordine e parole sono quelli del PDF di sempre: intestazione, titolo, cliente,
+// riepilogo, voci, totali, condizioni, firme. Cosa cambia per chi lo riceve:
 // gli importi hanno un formato solo («2.000,00 €», sempre col punto delle
 // migliaia); le date sono quelle del preventivo, non del giorno in cui si
 // scarica; una voce non si spezza fra due pagine e l'intestazione di un
@@ -27,13 +28,13 @@ type ProfileRow = typeof businessProfilesTable.$inferSelect | null;
 
 // ── Il look ───────────────────────────────────────────────────────────────────
 // I colori sono quelli di «Sereno» (docs/DESIGN-SYSTEM.md): inchiostro, testo,
-// secondario, righe, e il viola del marchio solo come tinta dei due riquadri del totale.
+// secondario, righe. Nessun riquadro colorato e nessun angolo arrotondato: il titolare li ha
+// tolti il 2026-12-26 («fuori posto e inutili»). Solo righe sottili.
 const INK = "#16132d";
 const TEXT = "#43415a";
 const MUTED = "#656379";
 const FAINT = "#8b899c";
 const LINE = "#e9e8f1";
-const TINT = "#f1edfe";
 const GREEN = "#067d68";
 const AMBER = "#8a5a00";
 
@@ -164,19 +165,6 @@ export function quoteNumberAndDate(numeroData: string | null | undefined, fallba
   return { number: number || fallback.id.slice(0, 4).toUpperCase(), date };
 }
 
-/** I giorni di validità scritti nella nota («Preventivo valido 30 giorni», «Validità dell'offerta: 60 gg»), se ci sono. */
-export function validityDays(note: string | null | undefined): number | null {
-  const m = (note ?? "").match(/valid(?:ità|[oaie])[^.\d\n]{0,40}?(\d{1,3})\s*(?:giorni|gg)\b/i);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= 365 ? n : null;
-}
-
-/** Vero se la nota dice solo la validità: è già in prima pagina, non serve ripeterla in fondo. */
-function noteIsOnlyValidity(note: string): boolean {
-  return /^\s*(?:il\s+)?(?:presente\s+)?preventivo\s+(?:è\s+)?valido\s+(?:per\s+)?\d{1,3}\s*(?:giorni|gg)(?:\s+dalla\s+data(?:\s+di\s+emissione)?)?\.?\s*$/i.test(note);
-}
-
 // ── Il modello: che cosa si scrive ────────────────────────────────────────────
 
 type SerenoTemplate = "standard" | "arosio" | "mariagrazia";
@@ -185,13 +173,12 @@ type SerenoLine = { n: string; title: string; detail: string; qty: string; unit:
 type SerenoChapter = { code: string; title: string; note: string; subtotal: string; lines: SerenoLine[]; long: boolean };
 
 export type SerenoModel = {
-  /** «Preventivo», «Offerta» (modello Elegante) o «Capitolato tecnico». */
+  /** Che documento è: «Preventivo» o «Capitolato tecnico». */
   label: string;
   template: SerenoTemplate;
   number: string;
   date: string;
-  validUntil: string | null;
-  /** Il titolo del documento: «Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale» o quello scritto dall'impresa. C'è sempre. */
+  /** Il titolo al centro della prima pagina: quello scritto dall'impresa («Offerta Commerciale»); se non ne ha scritto uno, il nome del documento («Preventivo»). C'è sempre. */
   documentTitle: string;
   /** Il titolo del lavoro («Rifacimento bagno – Milano (MI)»), piccolo sotto quello del documento; vuoto se il preventivo non ne ha uno. */
   jobTitle: string;
@@ -202,8 +189,6 @@ export type SerenoModel = {
   totalRows: { label: string; value: string }[];
   totalLabel: string;
   total: string;
-  /** Sotto il totale in prima pagina: «IVA 22 % inclusa». */
-  taxNote: string;
   incentives: { rows: { label: string; value: string; saving: boolean }[]; outlay: string } | null;
   payment: string[];
   exclusions: string[];
@@ -228,15 +213,25 @@ export type SerenoOptions = {
 };
 
 const FILLER_NOTES = new Set(["voce ordinaria", "voce standard", "standard item", ""]);
-const QUOTEAI_DEFAULT_TITLE = "Project Quote & Itemized Estimate";
+// I titoli che non dicono né che documento è né di che lavoro si tratta: quello di fabbrica (che il PDF di
+// sempre stampa su ogni preventivo), quello di QuoteAI rimasto su qualche riga importata e quello che l'IA
+// scrive quando non sa cosa mettere. L'app sul telefono li tratta già così (pocket/src/lib/quotes.ts).
+// Un preventivo di quattro voci a corpo non è un «computo metrico prezzato»: al loro posto si scrive «Preventivo».
+const GENERIC_TITLES = new Set([QUOTE_DEFAULT_TITLE, "Project Quote & Itemized Estimate", "Computo metrico estimativo"].map((t) => t.toLowerCase()));
 /** Una frase scritta tutta in maiuscolo, riscritta normale: le stesse parole, senza gridare. */
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 // Le parole sono quelle legali di sempre (lib/config e quotes/i18n): qui cambiano solo le maiuscole.
 const NB = sentence(QUOTE_NB.replace(/^N\.B\.\s*/i, ""));
 const LEGAL_DRAFT = sentence(qt("provisional"));
-// Anche i nomi delle due sezioni sono quelli del PDF di sempre («1. RIEPILOGO», «2. COMPUTO METRICO ESTIMATIVO»), senza il numero.
+// I nomi delle sezioni e delle firme sono quelli del PDF di sempre (quotes/i18n.ts), senza numero e senza
+// maiuscole. Uno solo cambia: sopra le voci non c'è «Computo metrico estimativo» ma «Dettaglio dei lavori»,
+// come l'app chiama già quell'elenco (`quotes.m.breakdown`): un preventivo non è un computo metrico.
 const SECTION_SUMMARY = sentence(qt("summary").replace(/^\d+\.\s*/, ""));
-const SECTION_DETAIL = sentence(qt("detailedBoq").replace(/^\d+\.\s*/, ""));
+const SECTION_DETAIL = "Dettaglio dei lavori";
+const SECTION_PAYMENT = sentence(qt("paymentTerms"));
+const SECTION_EXCLUDED = sentence(qt("notIncluded"));
+const SECTION_NOTE = sentence(qt("note"));
+const SECTION_ACCEPTANCE = sentence(qt("acceptance"));
 
 function chapterCode(template: SerenoTemplate, cap: QuoteChapter, ci: number): string {
   if (template === "arosio") return String(ci + 1).padStart(2, "0");
@@ -273,23 +268,19 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
   const fiscal = [clientData.businessNumber ? `C.F. ${pdfText(clientData.businessNumber)}` : "", clientData.partitaIva ? `P. IVA ${pdfText(clientData.partitaIva)}` : ""].filter(Boolean).join("  ·  ");
   const clientLines = [pdfText(clientData.indirizzo), clientData.city ? place : "", fiscal].filter(Boolean);
 
-  // Numero, data, validità: quelle del preventivo, non del giorno in cui si scarica.
+  // Numero e data: quelli del preventivo, non del giorno in cui si scarica.
   const { number, date } = quoteNumberAndDate(quote.numeroPreventivoData, { id: quote.id, createdAt: quote.createdAt });
-  const days = validityDays(quote.note);
-  const validUntil = days ? fmtDateLong(new Date(date.getTime() + days * 86_400_000)) : null;
 
-  // Titoli, come nel PDF di sempre e nel foglio dell'editor («il PDF finale rispecchia questo stile»): la prima
-  // riga è il titolo del documento («Analisi Economica e Computo Metrico Prezzato», «Offerta Commerciale», o
-  // quello scritto dall'impresa), la seconda, piccola, il titolo del lavoro. La descrizione generale non si
+  // Titoli, dove li mettono il PDF di sempre e il foglio dell'editor: al centro il titolo del documento e sotto,
+  // piccolo, il titolo del lavoro. Il titolo del documento è quello scritto dall'impresa; se manca o è uno di
+  // quelli generici (`GENERIC_TITLES`) è il nome del documento: «Preventivo». La descrizione generale non si
   // stampa: il PDF di sempre non l'ha mai stampata, e ripete il titolo.
-  // Il titolo predefinito di QuoteAI rimasto su qualche riga importata diventa quello italiano.
-  const riga1Raw = pdfText(quote.titoloPreventivoRiga1).trim();
-  const riga1 = riga1Raw && riga1Raw !== QUOTEAI_DEFAULT_TITLE ? riga1Raw : QUOTE_DEFAULT_TITLE;
+  const label = sentence(qt(opts.kind === "capitolato" ? "specTitle" : "quote"));
+  const riga1 = pdfText(quote.titoloPreventivoRiga1).trim();
+  const documentTitle = riga1 && !GENERIC_TITLES.has(riga1.toLowerCase()) ? riga1 : label;
   // I preventivi vecchi possono avere nel titolo il segnaposto «– [Comune] ([Prov])»: qui non si stampa.
   const riga2 = stripLocationPlaceholder(pdfText(quote.titoloPreventivoRiga2));
-  const label = opts.kind === "capitolato" ? "Capitolato tecnico" : template === "mariagrazia" ? "Offerta" : "Preventivo";
-  const documentTitle = riga1;
-  const jobTitle = riga2 && riga2.toLowerCase() !== riga1.toLowerCase() ? riga2 : "";
+  const jobTitle = riga2 && riga2.toLowerCase() !== documentTitle.toLowerCase() ? riga2 : "";
 
   // Voci
   let flat = 0;
@@ -327,7 +318,6 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
   }
   if (taxLines.length === 0) totalRows.push({ label: "Operazione senza IVA", value: "" });
   for (const line of taxLines) totalRows.push({ label: line.display, value: eur(line.amount) });
-  const taxNote = taxLines.length === 1 ? `${taxLines[0]!.display} inclusa` : taxLines.length > 1 ? "IVA inclusa" : "Operazione senza IVA";
 
   const legal = opts.draft
     ? LEGAL_DRAFT
@@ -343,7 +333,6 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
     template,
     number,
     date: fmtDateLong(date),
-    validUntil,
     documentTitle,
     jobTitle,
     company: { name: companyName, lines: companyLines, logo },
@@ -353,11 +342,10 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
     totalRows,
     totalLabel: taxLines.length > 0 ? "Totale IVA inclusa" : "Totale",
     total: eur(totale),
-    taxNote,
     incentives: incentivesOf(clientData, totale),
     payment: (Array.isArray(quote.condizioniPagamento) ? quote.condizioniPagamento : []).map((c) => pdfText(c).trim()).filter(Boolean),
     exclusions: (Array.isArray(quote.exclusions) ? quote.exclusions : []).map((x) => pdfText(x).trim()).filter(Boolean),
-    note: note && !noteIsOnlyValidity(note) ? note : "",
+    note,
     accepted: quote.acceptedAt && quote.acceptedByName ? qt("acceptedOnline", undefined, { name: pdfText(quote.acceptedByName), date: fmtDateLong(quote.acceptedAt) }) : null,
     draft: opts.draft,
     legal,
@@ -398,12 +386,6 @@ function linesOf(text: string, size: number, width: number): number {
   return text.split("\n").reduce((n, part) => n + Math.max(1, Math.ceil(textWidth(part, size) / width)), 0);
 }
 
-/** Il titolo del lavoro: grande se è corto, più piccolo se è una frase intera (quelli scritti dall'IA spesso lo sono). */
-/** La cifra grande del totale si restringe quando è lunga, così non esce dal riquadro. */
-function totalSize(total: string): number {
-  return total.length <= 11 ? 23 : total.length <= 13 ? 20 : 17;
-}
-
 /**
  * Un titolo al centro che va su due righe le prende lunghe uguali: senza, l'ultima parola («Milano (MI)»)
  * resta sola sulla seconda. Se sta in una riga, o ne servono più di due, resta com'è.
@@ -423,6 +405,9 @@ export function balanced(text: string, size: number, width: number): string {
 }
 
 function firstPageHead(m: SerenoModel): Content[] {
+  // Il nome del documento («Preventivo») sta in alto a destra solo se al centro c'è un titolo scritto
+  // dall'impresa: quando il titolo è già «Preventivo», due volte no.
+  const named = m.documentTitle.toLowerCase() !== m.label.toLowerCase();
   const company: Content = {
     stack: [
       { text: m.company.name || " ", fontSize: 14, bold: true, color: INK },
@@ -439,8 +424,8 @@ function firstPageHead(m: SerenoModel): Content[] {
         {
           width: "auto",
           stack: [
-            eyebrow(m.label, { alignment: "right" }),
-            { text: `N. ${clip(m.number, 22)}`, fontSize: 13, bold: true, color: INK, alignment: "right", noWrap: true, margin: M(0, 4, 0, 0) },
+            ...(named ? [eyebrow(m.label, { alignment: "right" })] : []),
+            { text: `N. ${clip(m.number, 22)}`, fontSize: 13, bold: true, color: INK, alignment: "right", noWrap: true, margin: M(0, named ? 4 : 0, 0, 0) },
             { text: m.date, fontSize: 9, color: TEXT, alignment: "right", noWrap: true, margin: M(0, 2, 0, 0) },
           ],
         },
@@ -455,38 +440,14 @@ function firstPageHead(m: SerenoModel): Content[] {
   ];
 }
 
-/** Cliente a sinistra, e a destra il riquadro col totale e la validità: la prima cosa che chi riceve il preventivo cerca. */
-function clientAndTotal(m: SerenoModel): Content {
-  const cardW = 218;
-  const cardH = m.validUntil ? 96 : 84;
-  const size = totalSize(m.total);
+/** Il cliente, come nel PDF di sempre: «Spett.le», il nome, l'indirizzo. Accanto non c'è niente: il totale sta coi totali. */
+function clientBlock(m: SerenoModel): Content {
   return {
-    columns: [
-      {
-        width: "*",
-        stack: [
-          eyebrow("Cliente"),
-          { text: m.client.name || "—", fontSize: 12, bold: true, color: INK, margin: M(0, 5, 0, 1) },
-          ...m.client.lines.map((l) => ({ text: l, fontSize: 9, color: TEXT, margin: M(0, 2.5, 0, 0) })),
-        ],
-      },
-      {
-        width: cardW,
-        stack: [
-          { canvas: [{ type: "rect", x: 0, y: 0, w: cardW, h: cardH, r: 14, color: TINT }] },
-          {
-            relativePosition: { x: 18, y: -cardH + 14 },
-            stack: [
-              eyebrow(m.totalLabel),
-              { text: m.total, fontSize: size, bold: true, color: INK, fontFeatures: TNUM, margin: M(0, 23 - size + 3, 0, 0) },
-              { text: m.taxNote, fontSize: 8.5, color: TEXT, margin: M(0, 3, 0, 0) },
-              ...(m.validUntil ? [{ text: [{ text: "Valido fino al " }, { text: m.validUntil, font: "SerenoMedio", bold: true, color: INK }], fontSize: 8.5, color: TEXT, margin: M(0, 2.5, 0, 0) }] : []),
-            ],
-          },
-        ],
-      },
+    stack: [
+      eyebrow(qt("preparedFor")),
+      { text: m.client.name || "—", fontSize: 12, bold: true, color: INK, margin: M(0, 5, 0, 1) },
+      ...m.client.lines.map((l) => ({ text: l, fontSize: 9, color: TEXT, margin: M(0, 2.5, 0, 0) })),
     ],
-    columnGap: 24,
     margin: M(0, 20, 0, 4),
   } as Content;
 }
@@ -605,7 +566,7 @@ function flatTable(m: SerenoModel, widths: (number | "*")[]): Content {
       paddingTop: (i: number) => (i === 0 ? 0 : ROW_PAD),
       paddingBottom: (i: number) => (i === 0 ? 4.5 : ROW_PAD),
     },
-    margin: M(0, 0, 0, 14),
+    margin: M(0, 22, 0, 14),
   } as Content;
 }
 
@@ -623,40 +584,38 @@ function detail(m: SerenoModel, keep: Keep): Content[] {
   const headH = 7.5 * LINE_H + ROW_PAD + 4.5;
   const rowH = line ? linesOf(line.title, 9.5, descW) * 9.5 * LINE_H * DESC_LH + (line.detail ? 2 + linesOf(line.detail, 8.5, descW) * 8.5 * LINE_H * 1.25 : 0) + ROW_PAD * 2 : 0;
   keep.set("dettaglio", titleH + headH + rowH + 3);
-  return [
-    heading(SECTION_DETAIL, 22, "dettaglio"),
-    ...(m.template === "mariagrazia" ? [flatTable(m, widths)] : m.chapters.map((c) => chapterTable(c, widths, many))),
-  ];
+  // Il modello Elegante è un elenco solo e sopra non ha un titolo, come nel foglio dell'editor.
+  if (m.template === "mariagrazia") return [flatTable(m, widths)];
+  return [heading(SECTION_DETAIL, 22, "dettaglio"), ...m.chapters.map((c) => chapterTable(c, widths, many))];
 }
 
+/** I totali, a destra sotto le voci: una riga per importo e in fondo, sotto una riga piena, il totale. Nessun riquadro. */
 function totals(m: SerenoModel): Content {
-  const w = 252;
-  const barH = 40;
   const body: TableCell[][] = m.totalRows.map((r) => [
     { text: r.label, fontSize: 9.5, color: TEXT },
     { text: r.value, fontSize: 10, color: INK, alignment: "right", fontFeatures: TNUM, noWrap: true },
   ]);
+  body.push([
+    { text: m.totalLabel, font: "SerenoMedio", bold: true, fontSize: 10.5, color: INK, margin: M(0, 3, 0, 0) },
+    { text: m.total, bold: true, fontSize: 14.5, color: INK, alignment: "right", fontFeatures: TNUM, noWrap: true },
+  ]);
+  const last = body.length - 1;
   return {
     unbreakable: true,
     columns: [
       { width: "*", text: "" },
       {
-        width: w,
-        stack: [
-          { table: { widths: ["*", "auto"], body }, layout: { ...thinRows(body.length, { top: false, bottom: false, pad: 5.5 }), paddingLeft: () => 14, paddingRight: () => 14 } },
-          { canvas: [{ type: "rect", x: 0, y: 0, w, h: barH, r: 12, color: TINT }], margin: M(0, 6, 0, 0) },
-          {
-            relativePosition: { x: 0, y: -barH + 11 },
-            table: {
-              widths: ["*", "auto"],
-              body: [[
-                { text: m.totalLabel, font: "SerenoMedio", bold: true, fontSize: 10, color: INK, margin: M(0, 3.5, 0, 0) },
-                { text: m.total, bold: true, fontSize: 14.5, color: INK, alignment: "right", fontFeatures: TNUM, noWrap: true },
-              ]],
-            },
-            layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 14, paddingRight: () => 14, paddingTop: () => 0, paddingBottom: () => 0 },
-          },
-        ],
+        width: 252,
+        table: { widths: ["*", "auto"], body },
+        layout: {
+          hLineWidth: (i: number) => (i === 0 || i === body.length ? 0 : i === last ? 1 : 0.5),
+          vLineWidth: () => 0,
+          hLineColor: (i: number) => (i === last ? INK : LINE),
+          paddingLeft: (i: number) => (i === 0 ? 0 : 8),
+          paddingRight: () => 0,
+          paddingTop: (i: number) => (i === last ? 8 : 5.5),
+          paddingBottom: (i: number) => (i === last ? 2 : 5.5),
+        },
       },
     ],
     margin: M(0, 0, 0, 6),
@@ -696,10 +655,10 @@ const bullets = (items: string[]): Content => ({ ul: items.map((text) => ({ text
 function closing(m: SerenoModel): Content[] {
   const out: Content[] = [];
   if (m.payment.length > 0) {
-    out.push(section("Condizioni di pagamento", [bullets(m.payment), { text: NB, fontSize: 8.5, color: MUTED, lineHeight: 1.3, margin: M(0, 5, 0, 0) }], rowsOf(m.payment) + 2));
+    out.push(section(SECTION_PAYMENT, [bullets(m.payment), { text: NB, fontSize: 8.5, color: MUTED, lineHeight: 1.3, margin: M(0, 5, 0, 0) }], rowsOf(m.payment) + 2));
   }
-  if (m.exclusions.length > 0) out.push(section("Non incluso", [bullets(m.exclusions)], rowsOf(m.exclusions)));
-  if (m.note) out.push(section("Note", [{ text: m.note, fontSize: 9.5, color: TEXT, lineHeight: 1.35 }], rowsOf([m.note])));
+  if (m.exclusions.length > 0) out.push(section(SECTION_EXCLUDED, [bullets(m.exclusions)], rowsOf(m.exclusions)));
+  if (m.note) out.push(section(SECTION_NOTE, [{ text: m.note, fontSize: 9.5, color: TEXT, lineHeight: 1.35 }], rowsOf([m.note])));
   return out;
 }
 
@@ -714,11 +673,11 @@ function acceptance(m: SerenoModel): Content {
   return {
     unbreakable: true,
     stack: [
-      heading("Accettazione", 22),
+      heading(SECTION_ACCEPTANCE, 22),
       { text: QUOTE_ACCEPTANCE_TEXT, fontSize: 9, color: TEXT, lineHeight: 1.35 },
       m.accepted
         ? { text: m.accepted, font: "SerenoMedio", bold: true, fontSize: 9.5, color: GREEN, margin: M(0, 10, 0, 0) }
-        : { columns: [sign("Luogo e data"), sign("Firma del cliente"), sign("Firma dell'impresa")], columnGap: gap, margin: M(0, 36, 0, 0) },
+        : { columns: [sign(qt("dateAndLocation")), sign(qt("clientSignature")), sign(qt("contractorSignature"))], columnGap: gap, margin: M(0, 36, 0, 0) },
     ],
   } as Content;
 }
@@ -734,7 +693,7 @@ export function serenoDoc(m: SerenoModel): TDocumentDefinitions {
     pageSize: "A4",
     pageMargins: [MX, MT, MX, MB],
     defaultStyle: { font: "Sereno", fontSize: 9.5, color: TEXT, fontFeatures: PLAIN },
-    // «Riepilogo» e «Computo metrico estimativo» non restano soli in fondo a una pagina: se sotto il titolo non c'è
+    // «Riepilogo» e «Dettaglio dei lavori» non restano soli in fondo a una pagina: se sotto il titolo non c'è
     // posto per l'inizio di quello che introduce, il titolo va a capo pagina con lui. (Gli altri titoli stanno
     // in un blocco che non si spezza. pdfmake non sa dire dove finisce una riga di tabella spostata, quindi
     // il posto che serve si stima: vedi `keep`.)
@@ -768,7 +727,7 @@ export function serenoDoc(m: SerenoModel): TDocumentDefinitions {
     }),
     content: [
       ...firstPageHead(m),
-      clientAndTotal(m),
+      clientBlock(m),
       ...summary(m, keep),
       ...detail(m, keep),
       ...tail,
