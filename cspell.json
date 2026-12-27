@@ -12,6 +12,7 @@
   "ignorePaths": [
     "node_modules",
     "artifacts/pocket",
+    "artifacts/api-server/src/lib/disposableEmailDomains.ts",
     "docs/pocket-design",
     "dist",
     ".qa",

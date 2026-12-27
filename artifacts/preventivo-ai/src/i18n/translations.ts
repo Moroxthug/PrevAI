@@ -395,6 +395,7 @@ export const translations: Record<Lang, Record<string, string>> = {
 
     "signUp.errorPasswordLength": "La password deve avere almeno 8 caratteri.",
     "signUp.errorAlreadyRegistered": "Questa email è già registrata. Prova ad accedere.",
+    "signUp.errorEmailNotAccepted": "Usa un indirizzo email stabile: le caselle temporanee non sono accettate.",
     "signUp.errorSignUpFailed": "Errore durante la registrazione. Riprova.",
     "signUp.errorConnection": "Errore di connessione. Riprova tra qualche secondo.",
     "signUp.betaClosedTitle": "Beta chiusa",

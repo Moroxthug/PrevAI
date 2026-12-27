@@ -60,6 +60,8 @@ export async function isAdmin<P = Record<string, string>>(req: Request<P>): Prom
 export async function requireAdmin<P = Record<string, string>>(req: Request<P>, res: Response, next: NextFunction): Promise<void> {
   const status = await adminStatus(req);
   if (status === "needs_2fa") {
+    // The owner without the second step yet — not somebody probing (middlewares/adminProbe.ts).
+    res.locals.adminNeedsTwoFactor = true;
     res.status(403).json({ error: ADMIN_TWO_FACTOR_REQUIRED_ERROR, message: "Per la console di amministrazione serve la verifica in due passaggi. Attivala in Impostazioni → Sicurezza." });
     return;
   }

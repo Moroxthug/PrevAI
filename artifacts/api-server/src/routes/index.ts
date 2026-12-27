@@ -76,8 +76,12 @@ import clientPortalRouter from "./client-portal";
 import portalRouter from "./portal";
 import scheduleRouter from "./schedule";
 import changesRouter from "./changes";
+import { adminProbeLimiter } from "../middlewares/adminProbe";
 
 const router: IRouter = Router();
+
+// Ahead of every router: the admin routes live in several of them (admin, campaigns, app-beta, studio).
+router.use("/admin", adminProbeLimiter);
 
 router.use(healthRouter);
 router.use(quotesRouter);

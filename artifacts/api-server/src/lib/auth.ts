@@ -9,6 +9,7 @@ import { logger } from "./logger";
 import { sendWelcomeEmail, escapeHtml } from "./email";
 import { notifyHub } from "./hub";
 import { recordSecurityAuditEvent } from "./auditLog";
+import { acceptableSignupEmail } from "./signupEmail";
 import { layout, p, button, code } from "./emailLayout";
 import { MARKET } from "@workspace/config";
 
@@ -163,6 +164,10 @@ export const auth = betterAuth({
   hooks: {
     // POCKET-1: i codici confermano solo un indirizzo non ancora confermato (vedi EMAIL_OTP_PATHS).
     before: createAuthMiddleware(async (ctx) => {
+      // Niente account su caselle usa e getta o su domini senza casella (lib/signupEmail.ts).
+      if (ctx.path === "/sign-up/email" && !acceptableSignupEmail((ctx.body as { email?: unknown } | undefined)?.email)) {
+        throw new APIError("BAD_REQUEST", { code: "EMAIL_NOT_ACCEPTED", message: "Usa un indirizzo email stabile: le caselle temporanee non sono accettate." });
+      }
       if (!ctx.path || !EMAIL_OTP_PATHS.includes(ctx.path)) return undefined;
       const body = (ctx.body ?? {}) as { email?: unknown; type?: unknown };
       if (ctx.path === "/email-otp/send-verification-otp") {

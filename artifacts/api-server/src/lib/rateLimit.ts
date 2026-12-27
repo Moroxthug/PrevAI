@@ -68,3 +68,24 @@ export function widgetKeySoftLimiter(opts: LimiterOptions) {
     },
   });
 }
+
+/**
+ * Counts, by source IP, only the requests that were refused with 403: somebody
+ * trying doors they have no key to. Past the limit that address gets 429 on
+ * these routes until the window ends, and `onLimit` runs once — for the request
+ * that crossed it — before the answer goes out. `refused` can narrow what counts.
+ */
+export function refusalLimiter(opts: LimiterOptions & { refused?: (res: Response) => boolean; onLimit: (req: Request, refusals: number) => Promise<void> }) {
+  const refused = opts.refused ?? (() => true);
+  return rateLimit({
+    ...base(opts),
+    skipSuccessfulRequests: true,
+    // A 429 from this limiter keeps counting too, so the crossing happens once per window.
+    requestWasSuccessful: (_req, res) => !(res.statusCode === 429 || (res.statusCode === 403 && refused(res))),
+    handler: async (req, res, _next, options) => {
+      const info = (req as Request & { rateLimit?: { used: number; limit: number } }).rateLimit;
+      if (info && info.used === info.limit + 1) await opts.onLimit(req, info.limit).catch(() => undefined);
+      res.status(options.statusCode).json(options.message);
+    },
+  });
+}

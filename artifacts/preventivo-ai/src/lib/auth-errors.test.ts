@@ -6,6 +6,7 @@ import { translations } from "../i18n/translations.ts";
 test("a known code wins over the screen's fallback", () => {
   assert.equal(authErrorKey({ code: "INVALID_EMAIL_OR_PASSWORD", status: 401 }, "x"), "signIn.errorInvalidCredentials");
   assert.equal(authErrorKey({ code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" }, "x"), "signUp.errorAlreadyRegistered");
+  assert.equal(authErrorKey({ code: "EMAIL_NOT_ACCEPTED", status: 400 }, "x"), "signUp.errorEmailNotAccepted");
 });
 
 test("too many requests has its own text, anything else falls back", () => {

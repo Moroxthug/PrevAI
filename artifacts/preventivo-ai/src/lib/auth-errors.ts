@@ -5,6 +5,7 @@ const KEY_BY_CODE: Record<string, string> = {
   EMAIL_NOT_VERIFIED: "signIn.errorNotVerified",
   USER_ALREADY_EXISTS: "signUp.errorAlreadyRegistered",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "signUp.errorAlreadyRegistered",
+  EMAIL_NOT_ACCEPTED: "signUp.errorEmailNotAccepted",
   PASSWORD_TOO_SHORT: "signUp.errorPasswordLength",
   PASSWORD_TOO_LONG: "auth.errorPasswordTooLong",
   INVALID_EMAIL: "auth.errorInvalidEmail",

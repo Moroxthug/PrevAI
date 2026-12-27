@@ -55,33 +55,33 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 73 | GET | `/api/settings/registration` | none | — | — | none | — | n/a | — | — | — |
-| 109 | GET | `/api/admin/metrics` | admin | — | — | none | — | n/a | — | — | — |
-| 185 | GET | `/api/admin/users` | admin | — | — | none | — | n/a | — | — | — |
-| 261 | GET | `/api/admin/users/:userId/quotes` | admin | — | — | none | — | n/a | — | — | — |
-| 292 | POST | `/api/admin/users/:userId/apikey` | admin | — | — | manual | — | n/a | — | — | — |
-| 320 | GET | `/api/admin/settings` | admin | — | — | none | — | n/a | — | — | — |
-| 332 | POST | `/api/admin/settings` | admin | — | — | manual | — | n/a | — | — | — |
-| 350 | POST | `/api/admin/grant-plan` | admin | — | — | manual | — | n/a | — | — | — |
-| 392 | POST | `/api/admin/sync-subscription` | admin | — | — | manual | — | n/a | — | — | — |
-| 467 | POST | `/api/admin/sync-by-customer` | admin | — | — | manual | — | n/a | — | — | — |
-| 530 | GET | `/api/admin/quote-stats` | admin | — | — | none | — | n/a | — | — | — |
-| 652 | GET | `/api/admin/seo-audit` | admin | — | — | none | — | n/a | — | — | — |
-| 746 | GET | `/api/admin/search-console` | admin | — | — | none | — | n/a | — | — | — |
-| 929 | GET | `/api/admin/widget/stats` | admin | — | — | none | — | n/a | — | — | — |
-| 1002 | POST | `/api/admin/widget/create-client` | admin | — | — | manual | — | n/a | — | — | — |
-| 1041 | GET | `/api/admin/margin` | admin | — | — | none | — | n/a | — | — | — |
-| 1102 | GET | `/api/admin/assistant-costs` | admin | — | — | none | — | n/a | — | — | — |
-| 1114 | GET | `/api/admin/funnel` | admin | — | — | none | — | n/a | — | — | — |
-| 1126 | GET | `/api/admin/email-events` | admin | — | — | none | — | n/a | — | — | — |
-| 1144 | GET | `/api/admin/incentives` | admin | — | — | none | — | n/a | — | — | — |
-| 1158 | POST | `/api/admin/incentives` | admin | — | — | zod | — | n/a | — | — | — |
-| 1173 | PUT | `/api/admin/incentives/:id` | admin | — | — | zod | — | n/a | — | — | — |
-| 1197 | POST | `/api/admin/incentives/cron-sync` | admin | — | — | none | — | n/a | — | — | — |
-| 1209 | DELETE | `/api/admin/incentives/:id` | admin | — | — | none | — | n/a | — | — | — |
-| 1234 | GET | `/api/admin/ops` | admin | — | — | none | — | n/a | — | — | — |
-| 1245 | GET | `/api/admin/automations` | admin | — | — | none | — | n/a | — | — | — |
-| 1265 | POST | `/api/admin/automations/:id/retry` | admin | — | — | none | — | n/a | — | — | — |
+| 75 | GET | `/api/settings/registration` | none | — | — | none | — | n/a | — | — | — |
+| 111 | GET | `/api/admin/metrics` | admin | — | — | none | — | n/a | — | — | — |
+| 187 | GET | `/api/admin/users` | admin | — | — | none | — | n/a | — | — | — |
+| 263 | GET | `/api/admin/users/:userId/quotes` | admin | — | — | none | — | n/a | — | — | — |
+| 294 | POST | `/api/admin/users/:userId/apikey` | admin | — | — | manual | — | n/a | — | — | — |
+| 322 | GET | `/api/admin/settings` | admin | — | — | none | — | n/a | — | — | — |
+| 334 | POST | `/api/admin/settings` | admin | — | — | manual | — | n/a | — | — | — |
+| 352 | POST | `/api/admin/grant-plan` | admin | — | — | manual | — | n/a | — | — | — |
+| 394 | POST | `/api/admin/sync-subscription` | admin | — | — | manual | — | n/a | — | — | — |
+| 469 | POST | `/api/admin/sync-by-customer` | admin | — | — | manual | — | n/a | — | — | — |
+| 532 | GET | `/api/admin/quote-stats` | admin | — | — | none | — | n/a | — | — | — |
+| 654 | GET | `/api/admin/seo-audit` | admin | — | — | none | — | n/a | — | — | — |
+| 748 | GET | `/api/admin/search-console` | admin | — | — | none | — | n/a | — | — | — |
+| 931 | GET | `/api/admin/widget/stats` | admin | — | — | none | — | n/a | — | — | — |
+| 1004 | POST | `/api/admin/widget/create-client` | admin | — | — | manual | — | n/a | — | — | — |
+| 1043 | GET | `/api/admin/margin` | admin | — | — | none | — | n/a | — | — | — |
+| 1104 | GET | `/api/admin/assistant-costs` | admin | — | — | none | — | n/a | — | — | — |
+| 1116 | GET | `/api/admin/funnel` | admin | — | — | none | — | n/a | — | — | — |
+| 1128 | GET | `/api/admin/email-events` | admin | — | — | none | — | n/a | — | — | — |
+| 1146 | GET | `/api/admin/incentives` | admin | — | — | none | — | n/a | — | — | — |
+| 1160 | POST | `/api/admin/incentives` | admin | — | — | zod | — | n/a | — | — | — |
+| 1175 | PUT | `/api/admin/incentives/:id` | admin | — | — | zod | — | n/a | — | — | — |
+| 1199 | POST | `/api/admin/incentives/cron-sync` | admin | — | — | none | — | n/a | — | — | — |
+| 1211 | DELETE | `/api/admin/incentives/:id` | admin | — | — | none | — | n/a | — | — | — |
+| 1236 | GET | `/api/admin/ops` | admin | — | — | none | — | n/a | — | — | — |
+| 1247 | GET | `/api/admin/automations` | admin | — | — | none | — | n/a | — | — | — |
+| 1267 | POST | `/api/admin/automations/:id/retry` | admin | — | — | none | — | n/a | — | — | — |
 
 ## artifacts/api-server/src/routes/analytics.ts
 
