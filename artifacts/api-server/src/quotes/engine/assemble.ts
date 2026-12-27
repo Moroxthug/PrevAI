@@ -9,11 +9,11 @@ import { normalizeUnit } from "../priceCheck.js";
 import { checkQuote, cleanDescription, computeTotals, displayUnit, retotal, scaleToTarget, type Totals } from "./checks.js";
 import { resolveLinePrice, type PriceRef } from "./prices.js";
 import { toNumber, type AiQuote } from "./schema.js";
+import { QUOTE_DEFAULT_TITLE, currentQuoteTitle } from "@workspace/config";
 
 /** Versione del motore, scritta nell'originale di ogni preventivo generato. */
 const ENGINE_VERSION = 1;
 
-export const DEFAULT_QUOTE_TITLE = "Analisi Economica e Computo Metrico Prezzato";
 /** Nota di chiusura quando il modello non la scrive. */
 const DEFAULT_QUOTE_NOTE =
   "Preventivo valido 30 giorni dalla data di emissione. Sono esclusi pratiche edilizie e autorizzazioni, imprevisti dietro pareti e pavimenti esistenti e ogni lavorazione non espressamente elencata.";
@@ -193,7 +193,8 @@ export function priceAndAssemble(p: { ai: AiQuote; refs: PriceRef[]; place: JobP
 
   const count = (source: PriceRef["source"]) => refs.filter((r) => r.source === source).length;
   return {
-    titoloRiga1: ai.titoloRiga1 ?? DEFAULT_QUOTE_TITLE,
+    // Il titolo è «Preventivo» anche quando il modello non lo scrive o risponde col titolo di fabbrica di ieri.
+    titoloRiga1: currentQuoteTitle(ai.titoloRiga1 ?? "") || QUOTE_DEFAULT_TITLE,
     titoloRiga2: stripLocationPlaceholder(ai.titoloRiga2 ?? ""),
     cliente: ai.cliente,
     descrizioneGenerale: ai.descrizioneGenerale,

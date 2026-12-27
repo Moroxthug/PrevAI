@@ -22,7 +22,7 @@ import { DESCRIPTION_QUALITY_GUIDANCE, ENGINE_PROMPT, REGIONAL_PRICING_GUIDANCE,
 import { parseAiQuote, QUOTE_JSON_SCHEMA } from "./schema.js";
 
 export {
-  assembleComputo, withSources, DEFAULT_PAYMENT_TERMS, DEFAULT_QUOTE_TITLE,
+  assembleComputo, withSources, DEFAULT_PAYMENT_TERMS,
   type ComputoChapter, type EngineChannel, type EngineQuote, type EngineRequest,
 } from "./assemble.js";
 

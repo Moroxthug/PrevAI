@@ -110,6 +110,8 @@ describe("MOTORE-1 — il motore dei preventivi", () => {
     const created = await createComputo();
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const computoId: string = created.body.id;
+    expect(created.body.titoloPreventivoRiga1).toBe("Preventivo");
+    expect(created.body.descrizioneGenerale).not.toMatch(/computo metrico prezzato/i);
     const [second, third] = [await createComputo(), await createComputo()];
     expect([second.status, third.status]).toEqual([201, 201]);
     // un computo dell'impresa non passa dal modello; l'italiano resta anche nelle condizioni di pagamento
@@ -154,6 +156,8 @@ describe("MOTORE-1 — il motore dei preventivi", () => {
     const created = await owner.api("/api/quotes", { form });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     quoteId = created.body.id;
+    // il modello di prova risponde ancora col titolo di fabbrica di ieri: il preventivo esce «Preventivo»
+    expect(created.body.titoloPreventivoRiga1).toBe("Preventivo");
 
     // quello che ha visto il modello: formato obbligato, le righe dell'impresa senza i prezzi, niente di un'altra impresa
     expect(asked).toHaveLength(1);

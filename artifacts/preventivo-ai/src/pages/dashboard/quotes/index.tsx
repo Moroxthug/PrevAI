@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { quoteStatusChip } from "@/components/quotes/quote-status";
+import { isGenericQuoteTitle } from "@workspace/config";
 
 type StatusFilter = "all" | "draft" | "unlocked" | "sent" | "accepted" | "pending_payment";
 
@@ -95,7 +96,8 @@ export default function QuotesList() {
   });
   const countFor = (f: StatusFilter) => (quotes ?? []).filter((q) => matchesFilter(q, f)).length;
   const shortDate = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-  const heading = (q: QuoteSummary) => q.title?.trim() || q.descrizioneGenerale || t("dashboard.quotesList.noDescription");
+  // Il titolo scritto dall'impresa; se è solo «Preventivo», come su quasi tutti, la riga la distingue la descrizione del lavoro.
+  const heading = (q: QuoteSummary) => (isGenericQuoteTitle(q.title) ? "" : q.title?.trim()) || q.descrizioneGenerale || q.title?.trim() || t("dashboard.quotesList.noDescription");
 
   const search = (
     <label className="search sm grow">

@@ -128,7 +128,10 @@ test("ogni voce esce col prezzo della sua fonte, e l'originale dice quale", () =
   assert.equal(q.context.motore, 1);
   assert.deepEqual([q.subtotale, q.ivaPercentuale, q.ivaValore, q.totale], [1032, 22, 227.04, 1259.04]);
   // Lettera, titolo e condizioni: i vuoti del modello li riempie il server.
-  assert.deepEqual([q.capitoli[0]?.lettera, q.titoloRiga1, q.titoloRiga2, q.condizioniPagamento], ["A", "Analisi Economica e Computo Metrico Prezzato", "Bagno", DEFAULT_PAYMENT_TERMS]);
+  assert.deepEqual([q.capitoli[0]?.lettera, q.titoloRiga1, q.titoloRiga2, q.condizioniPagamento], ["A", "Preventivo", "Bagno", DEFAULT_PAYMENT_TERMS]);
+  // Un modello che risponde ancora col titolo di fabbrica di ieri non lo rimette in giro; un titolo vero resta.
+  assert.equal(assemble(ai([["Massetto", "mq", 6, 24, null]], { titoloRiga1: "Analisi Economica e Computo Metrico Prezzato" }), { rawInput: "bagno" }).titoloRiga1, "Preventivo");
+  assert.equal(assemble(ai([["Massetto", "mq", 6, 24, null]], { titoloRiga1: "Offerta Commerciale" }), { rawInput: "bagno" }).titoloRiga1, "Offerta Commerciale");
 });
 
 test("col totale chiesto i prezzi si piegano e l'originale lo dice", () => {

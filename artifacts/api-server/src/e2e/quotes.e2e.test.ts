@@ -6,7 +6,7 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "vitest";
 import { db, quotesTable, clientsTable, quoteImportCandidatesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import "../automations/index.js";
 import { startServer, stopServer, createOrg, createUser, seedQuote, cleanupAll, api, publicRef } from "./harness.js";
 import { sentEmails } from "./mailbox.js";
@@ -227,6 +227,44 @@ describe("quotes: righe IVA + documenti in italiano (Phase 71 / V2-2)", () => {
     const pub = await org.api(`/api/public/quotes/${await publicRef(quote)}`);
     expect(pub.status).toBe(200);
     expect(pub.body.quote.taxLines.map((l: { code: string }) => l.code)).toEqual(["IVA10"]);
+  });
+
+  // 2026-12-27 — il titolare ha tolto il titolo di fabbrica: un preventivo è un «Preventivo». Le righe già salvate non si riscrivono.
+  test("un preventivo salvato col titolo di ieri si legge «Preventivo» ovunque; i nuovi nascono «Preventivo»", async () => {
+    const TITOLO_DI_IERI = "Analisi Economica e Computo Metrico Prezzato";
+    const org = await createOrg({ province: "MI" });
+    const seeded = await seedQuote(org.userId);
+    expect(seeded.titoloPreventivoRiga1, "il predefinito della colonna (migrazione 0038)").toBe("Preventivo");
+
+    // La riga com'è oggi in produzione: il titolo di ieri scritto nel database, senza passare dalla colonna.
+    await db.execute(sql`update quotes set titolo_preventivo_riga1 = ${TITOLO_DI_IERI} where id = ${seeded.id}`);
+    const raw = await db.execute<{ t: string }>(sql`select titolo_preventivo_riga1 as t from quotes where id = ${seeded.id}`);
+    expect(raw.rows[0]!.t).toBe(TITOLO_DI_IERI);
+
+    const one = await org.api(`/api/quotes/${seeded.id}`);
+    expect(one.status).toBe(200);
+    expect(one.body.titoloPreventivoRiga1).toBe("Preventivo");
+    const list = await org.api("/api/quotes");
+    expect(list.body.find((q: { id: string }) => q.id === seeded.id).title).toBe("Preventivo");
+    const pub = await org.api(`/api/public/quotes/${await publicRef(seeded)}`);
+    expect(pub.status).toBe(200);
+    expect(pub.body.quote.titoloPreventivoRiga1).toBe("Preventivo");
+    expect(JSON.stringify([one.body, list.body, pub.body])).not.toMatch(/computo metrico prezzato/i);
+
+    // Chi lo rimanda indietro (un editor aperto da prima, un'app non aggiornata) non lo riscrive.
+    const saved = await org.api(`/api/quotes/${seeded.id}`, { method: "PUT", body: { titoloPreventivoRiga1: TITOLO_DI_IERI, note: "Preventivo valido 30 giorni" } });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const after = await db.execute<{ t: string }>(sql`select titolo_preventivo_riga1 as t from quotes where id = ${seeded.id}`);
+    expect(after.rows[0]!.t).toBe("Preventivo");
+
+    // Un titolo scritto dall'impresa resta com'è.
+    const own = await org.api(`/api/quotes/${seeded.id}`, { method: "PUT", body: { titoloPreventivoRiga1: "Offerta per il condominio" } });
+    expect(own.body.titoloPreventivoRiga1).toBe("Offerta per il condominio");
+
+    // Un preventivo nuovo senza titolo nasce «Preventivo».
+    const manual = await org.api("/api/quotes/manual", { body: { capitoli: [{ lettera: "A", titolo: "Lavori", voci: [{ descrizione: "Voce", um: "cad", quantita: 1, prezzoUnitario: 100, totale: 0 }], subtotale: 0 }] } });
+    expect(manual.status).toBe(201);
+    expect(manual.body.titoloPreventivoRiga1).toBe("Preventivo");
   });
 
   test("senza aliquota vale il 22 %; 0 = nessuna riga; un'aliquota anomala è una riga generica", async () => {

@@ -6,7 +6,7 @@
 
 export const ENGINE_PROMPT = `Sei un consulente esperto di preventivi professionali per il mercato italiano (artigiani, edilizia, impianti, servizi tecnici).
 
-Devi trasformare una descrizione libera in un'ANALISI ECONOMICA E COMPUTO METRICO PREZZATO professionale, strutturata a capitoli. Scrivi TUTTI i testi (titoli, descrizioni, note) in italiano corretto.
+Devi trasformare una descrizione libera in un PREVENTIVO professionale a voci, con quantità e prezzi, strutturato a capitoli. Scrivi TUTTI i testi (titoli, descrizioni, note) in italiano corretto.
 
 REGOLE FONDAMENTALI:
 1. Prezzi:
@@ -47,7 +47,7 @@ REGOLE FONDAMENTALI:
 
 OUTPUT — SOLO JSON VALIDO con esattamente questa forma, nessun testo extra:
 {
-  "titolo_riga1": "Analisi Economica e Computo Metrico Prezzato",
+  "titolo_riga1": "Preventivo",
   "titolo_riga2": "Intervento di ristrutturazione bagno – Milano (MI)",
   "cliente": { "nome": "", "indirizzo": "" },
   "descrizione_generale": "Riassunto di 2-4 frasi dell'intervento, dell'approccio e del luogo.",
@@ -154,7 +154,7 @@ Scegli voci e quantità coerenti con questo importo e tieni tutte le voci dei do
 }
 
 export function templateContext(templateId: string | undefined): string {
-  if (templateId === "arosio") return `${CAPITOLATO_CONTEXT}\n\nImposta sempre titolo_riga1 = "Analisi Economica e Computo Metrico Prezzato".`;
+  if (templateId === "arosio") return `${CAPITOLATO_CONTEXT}\n\nImposta sempre titolo_riga1 = "Preventivo".`;
   if (templateId === "mariagrazia") return COMMERCIAL_OFFER_CONTEXT;
   return "";
 }

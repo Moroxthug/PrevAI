@@ -10,6 +10,7 @@ import { quotaPreventivi } from "./quota.js";
 import { generateNumeroPreventivo } from "../lib/quoteNumber.js";
 import { linkQuoteToClient } from "../lib/clients.js";
 import { avviaProvaSeServe } from "./trial.js";
+import { QUOTE_DEFAULT_TITLE } from "@workspace/config";
 
 export type ManualQuoteInput = {
   capitoli?: unknown;
@@ -116,7 +117,7 @@ export async function createManualQuote(userId: string, input: ManualQuoteInput)
         clientData: clientDataInput ?? { nome: "", indirizzo: "" },
         companySnapshot: resolvedSnapshot,
         templateId: (["standard", "arosio", "mariagrazia"].includes(input.templateId ?? "") ? input.templateId : "standard") as "standard" | "arosio" | "mariagrazia",
-        titoloPreventivoRiga1: input.titoloPreventivoRiga1 ?? "Analisi Economica e Computo Metrico Prezzato",
+        titoloPreventivoRiga1: input.titoloPreventivoRiga1 ?? QUOTE_DEFAULT_TITLE,
         titoloPreventivoRiga2: input.titoloPreventivoRiga2 ?? "",
         descrizioneGenerale: input.descrizioneGenerale ?? "",
         numeroPreventivoData,

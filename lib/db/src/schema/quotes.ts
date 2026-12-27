@@ -9,13 +9,27 @@ import {
   integer,
   index,
   uniqueIndex,
+  customType,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { randomUUID } from "crypto";
+import { QUOTE_DEFAULT_TITLE, currentQuoteTitle } from "@workspace/config";
 import { clientsTable } from "./clients";
 import type { PaymentSchedule } from "./payment-schedule";
 import { quoteIncentivesDataSchema } from "./incentives";
+
+/**
+ * Il titolo del documento (`titolo_preventivo_riga1`): una colonna di testo che in lettura e in scrittura
+ * passa da `currentQuoteTitle`. I preventivi salvati col titolo di fabbrica di ieri («Analisi Economica e
+ * Computo Metrico Prezzato») si leggono «Preventivo» in ogni punto dell'app — foglio, elenchi, PDF, app sul
+ * telefono, pagina del cliente — senza riscrivere una riga, e nessun percorso può più scriverlo.
+ */
+const quoteTitle = customType<{ data: string; driverData: string }>({
+  dataType: () => "text",
+  fromDriver: (value) => currentQuoteTitle(value),
+  toDriver: (value) => currentQuoteTitle(value),
+});
 
 export const quoteItemSchema = z.object({
   descrizione: z.string(),
@@ -126,7 +140,7 @@ export const quotesTable = pgTable("quotes", {
   capitoli: jsonb("capitoli").$type<QuoteChapter[]>().default([]),
   sconto: jsonb("sconto").$type<QuoteDiscount | null>(),
   condizioniPagamento: text("condizioni_pagamento").array().default([]),
-  titoloPreventivoRiga1: text("titolo_preventivo_riga1").default("Analisi Economica e Computo Metrico Prezzato"),
+  titoloPreventivoRiga1: quoteTitle("titolo_preventivo_riga1").default(QUOTE_DEFAULT_TITLE),
   titoloPreventivoRiga2: text("titolo_preventivo_riga2").default(""),
   numeroPreventivoData: text("numero_preventivo_data").default(""),
   companySnapshot: jsonb("company_snapshot").$type<QuoteCompanySnapshot | null>(),
@@ -220,7 +234,7 @@ export const quoteVariantsTable = pgTable("quote_variants", {
   index("quote_variants_quote_id_idx").on(t.quoteId),
 ]);
 
-export const insertQuoteSchema = createInsertSchema(quotesTable).omit({
+export const insertQuoteSchema = createInsertSchema(quotesTable, { titoloPreventivoRiga1: z.string().nullish() }).omit({
   id: true,
   unsubscribeToken: true,
   createdAt: true,

@@ -20,7 +20,7 @@ import { resolvePublicQuoteRef } from "../quotes/publicLink.js";
 import { portalLinkForClient } from "../portal/service.js";
 import { createNotification } from "../lib/notifications.js";
 import { saveAiOriginal, recordQuotePrices } from "../quotes/priceCapture.js";
-import { fmtEurCents } from "@workspace/config";
+import { fmtEurCents, QUOTE_DEFAULT_TITLE } from "@workspace/config";
 
 const router = Router();
 
@@ -196,7 +196,7 @@ async function saveWidgetRequestWithoutEstimate(profile: typeof businessProfiles
         capitoli: [],
         sconto: null,
         condizioniPagamento: [],
-        titoloPreventivoRiga1: "Analisi Economica e Computo Metrico Prezzato",
+        titoloPreventivoRiga1: QUOTE_DEFAULT_TITLE,
         titoloPreventivoRiga2: "",
         numeroPreventivoData: await generateNumeroPreventivo(profile.userId),
         subtotale: "0.00",

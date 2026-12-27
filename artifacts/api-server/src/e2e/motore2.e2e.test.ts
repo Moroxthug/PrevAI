@@ -21,7 +21,7 @@ const systemText = (body: ModelBody) => body.messages.filter((m) => m.role === "
 /** Il codice con cui il modello vede una riga di riferimento («codice | lavorazione | unità»). */
 const codeOf = (body: ModelBody, name: string) => systemText(body).split("\n").find((l) => { const col = l.split(" | ")[1]; return col === name || col?.startsWith(`${name} (`); })?.split(" | ")[0] ?? null;
 const answer = (voci: Voce[]) => JSON.stringify({
-  titolo_riga1: "Analisi Economica e Computo Metrico Prezzato", titolo_riga2: "Rifacimento bagno", cliente: { nome: "", indirizzo: "" },
+  titolo_riga1: "Preventivo", titolo_riga2: "Rifacimento bagno", cliente: { nome: "", indirizzo: "" },
   descrizione_generale: "Rifacimento del bagno.",
   capitoli: [{ lettera: "A", titolo: "Opere", osservazione: "", voci: voci.map(([descrizione, um, quantita, prezzo_unitario, rif]) => ({ descrizione, um, quantita, prezzo_unitario, rif })) }],
   sconto_percentuale: 0, iva_percentuale: 22, condizioni_pagamento: ["50% all'accettazione", "50% a fine lavori"], note: "",

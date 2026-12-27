@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { afterEach, test } from "vitest";
 import type { QuoteChapter } from "@workspace/db";
-import { QUOTE_DEFAULT_TITLE } from "@workspace/config";
+
+/** Il titolo di fabbrica di ieri: i preventivi già salvati ce l'hanno ancora nel database. */
+const TITOLO_DI_IERI = "Analisi Economica e Computo Metrico Prezzato";
 import { QUOTE_PDF_LOOK_LIVE, quotePdfLook } from "./pdfLook.js";
 import { generateQuotePdfBuffer, generateCapitolatoPdfBuffer, type QuoteRow } from "./pdf.js";
 import {
@@ -37,7 +39,7 @@ function preventivo(over: Record<string, unknown> = {}): QuoteRow {
     rawInput: "rifare il bagno",
     numeroPreventivoData: "N° 48.2026 del 21/09/2026",
     createdAt: new Date("2026-09-20T22:30:00Z"),
-    titoloPreventivoRiga1: QUOTE_DEFAULT_TITLE,
+    titoloPreventivoRiga1: TITOLO_DI_IERI,
     titoloPreventivoRiga2: "Rifacimento bagno – Milano (MI)",
     descrizioneGenerale: "Demolizione e rifacimento completo del bagno padronale.",
     capitoli: BAGNO,
@@ -201,7 +203,9 @@ test("il titolo: «Preventivo», non «computo metrico prezzato»; sotto, piccol
   assert.equal(modello({ titoloPreventivoRiga1: "" }).documentTitle, "Preventivo");
   assert.equal(modello({ titoloPreventivoRiga1: "Project Quote & Itemized Estimate" }).documentTitle, "Preventivo");
   assert.equal(modello({ titoloPreventivoRiga1: "COMPUTO METRICO ESTIMATIVO" }).documentTitle, "Preventivo", "anche il titolo che l'IA scrive quando non sa cosa mettere");
-  assert.equal(modello({ titoloPreventivoRiga1: QUOTE_DEFAULT_TITLE }, { kind: "capitolato" }).documentTitle, "Capitolato tecnico");
+  assert.equal(modello({ titoloPreventivoRiga1: "Preventivo" }).documentTitle, "Preventivo", "il titolo dei preventivi nuovi");
+  assert.equal(modello({ titoloPreventivoRiga1: TITOLO_DI_IERI }, { kind: "capitolato" }).documentTitle, "Capitolato tecnico");
+  assert.equal(modello({ titoloPreventivoRiga1: "Preventivo" }, { kind: "capitolato" }).documentTitle, "Capitolato tecnico");
   const senzaLavoro = modello({ titoloPreventivoRiga2: "" });
   assert.equal(senzaLavoro.documentTitle, "Preventivo", "senza un titolo del lavoro resta il titolo del documento");
   assert.equal(senzaLavoro.jobTitle, "");
@@ -442,4 +446,23 @@ test("le stesse due funzioni di sempre danno il PDF vecchio o il nuovo secondo l
   const capitolato = await rileggi(await generateCapitolatoPdfBuffer(preventivo({ status: "draft" }), null));
   assert.match(capitolato.pagine[0]!, /CAPITOLATO TECNICO/);
   assert.match(capitolato.tutto, /Documento provvisorio/, "il capitolato di un preventivo non sbloccato resta una bozza");
+}, RENDER_MS);
+
+// 2026-12-27 — il titolare: «non è un computo metrico prezzato ma un semplice preventivo». Vale anche per il PDF in linea.
+test("il PDF di sempre: «PREVENTIVO» al posto del titolo di fabbrica, anche sui preventivi già salvati", async () => {
+  // Il preventivo di prova ha ancora nel campo il titolo di ieri, come le righe già nel database.
+  assert.equal(preventivo().titoloPreventivoRiga1, TITOLO_DI_IERI);
+  const salvato = await rileggi(await generateQuotePdfBuffer(preventivo(), null, false));
+  assert.match(salvato.pagine[0]!, /PREVENTIVO\s+Rifacimento bagno/);
+  assert.ok(!/COMPUTO METRICO PREZZATO/i.test(salvato.tutto), "il titolo di fabbrica non si stampa più");
+  assert.ok(!/ANALISI ECONOMICA/i.test(String(salvato.info.Title ?? "")), "nemmeno nel titolo del file");
+  const nuovo = await rileggi(await generateQuotePdfBuffer(preventivo({ titoloPreventivoRiga1: "Preventivo" }), null, false));
+  assert.match(nuovo.pagine[0]!, /PREVENTIVO\s+Rifacimento bagno/);
+  const senza = await rileggi(await generateQuotePdfBuffer(preventivo({ titoloPreventivoRiga1: null }), null, false));
+  assert.match(senza.pagine[0]!, /PREVENTIVO\s+Rifacimento bagno/);
+  // Il titolo scritto dall'impresa resta il suo.
+  const suo = await rileggi(await generateQuotePdfBuffer(preventivo({ titoloPreventivoRiga1: "Offerta per il condominio" }), null, false));
+  assert.match(suo.pagine[0]!, /OFFERTA PER IL CONDOMINIO\s+Rifacimento bagno/);
+  const capitolato = await rileggi(await generateCapitolatoPdfBuffer(preventivo(), null));
+  assert.ok(!/COMPUTO METRICO PREZZATO/i.test(capitolato.tutto), "nemmeno sul capitolato");
 }, RENDER_MS);

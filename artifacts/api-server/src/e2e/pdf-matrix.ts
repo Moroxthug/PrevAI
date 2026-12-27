@@ -94,11 +94,12 @@ async function lintPdf(file: string, buf: Buffer): Promise<string[]> {
     // le bozze portano al suo posto DOCUMENTO PROVVISORIO, il capitolato ha il proprio piè di pagina.
     const isQuoteFinal = want === "ai" && !file.includes("watermark") && !file.includes("capitolato");
     if (isQuoteFinal && !/intelligenza artificiale/.test(text)) problems.push("manca la riga IA a piè di pagina");
-    // DOC-1 — il look «Sereno»: un formato solo per gli importi, le firme presenti, e mai il titolo di fabbrica.
+    // Il titolo di fabbrica di ieri non si stampa più su nessun documento (2026-12-27): un preventivo si chiama «Preventivo».
+    if (/ANALISI ECONOMICA E COMPUTO METRICO PREZZATO/i.test(text)) problems.push("stampato il titolo di fabbrica: un preventivo si chiama «Preventivo»");
+    // DOC-1 — il look «Sereno»: un formato solo per gli importi e le firme presenti.
     if (file.startsWith("quote-sereno-")) {
       const bad = text.match(/\d{4,},\d{2}/);
       if (bad) problems.push(`importo senza punto delle migliaia: "${bad[0]}"`);
-      if (/ANALISI ECONOMICA E COMPUTO METRICO PREZZATO/i.test(text)) problems.push("stampato il titolo di fabbrica: un preventivo si chiama «Preventivo»");
       if (!/Firma del cliente|Accettato online/.test(text)) problems.push("manca l'accettazione");
     }
   } finally {

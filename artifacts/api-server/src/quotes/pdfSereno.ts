@@ -17,7 +17,7 @@
 import type { Content, TDocumentDefinitions, TableCell, Style } from "pdfmake/interfaces";
 import type { QuoteChapter, QuoteDiscount, QuoteCompanySnapshot, QuoteClientData, quotesTable, businessProfilesTable } from "@workspace/db";
 import { normalizeProvince, readQuoteClientData } from "@workspace/db";
-import { fmtDateLong, QUOTE_DEFAULT_TITLE, QUOTE_ACCEPTANCE_TEXT, QUOTE_NB, MARKET } from "@workspace/config";
+import { fmtDateLong, isGenericQuoteTitle, QUOTE_ACCEPTANCE_TEXT, QUOTE_NB, MARKET } from "@workspace/config";
 import { getPdfmake, pdfInfo, type PdfProvenance } from "../lib/pdfmake.js";
 import { quoteTaxLinesFor, fmtRate, qt } from "./i18n.js";
 import { senzaBandoNonVerificato } from "../incentives/calc.js";
@@ -213,11 +213,10 @@ export type SerenoOptions = {
 };
 
 const FILLER_NOTES = new Set(["voce ordinaria", "voce standard", "standard item", ""]);
-// I titoli che non dicono né che documento è né di che lavoro si tratta: quello di fabbrica (che il PDF di
-// sempre stampa su ogni preventivo), quello di QuoteAI rimasto su qualche riga importata e quello che l'IA
-// scrive quando non sa cosa mettere. L'app sul telefono li tratta già così (pocket/src/lib/quotes.ts).
-// Un preventivo di quattro voci a corpo non è un «computo metrico prezzato»: al loro posto si scrive «Preventivo».
-const GENERIC_TITLES = new Set([QUOTE_DEFAULT_TITLE, "Project Quote & Itemized Estimate", "Computo metrico estimativo"].map((t) => t.toLowerCase()));
+// I titoli che non dicono né che documento è né di che lavoro si tratta: «Preventivo», i titoli di fabbrica
+// di ieri (lib/config: `isGenericQuoteTitle`) e quello che l'IA scrive quando non sa cosa mettere. L'app sul
+// telefono li tratta già così (pocket/src/lib/quotes.ts). Al loro posto si scrive il nome del documento.
+const isGenericTitle = (title: string): boolean => isGenericQuoteTitle(title) || title.trim().toLowerCase() === "computo metrico estimativo";
 /** Una frase scritta tutta in maiuscolo, riscritta normale: le stesse parole, senza gridare. */
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 // Le parole sono quelle legali di sempre (lib/config e quotes/i18n): qui cambiano solo le maiuscole.
@@ -273,11 +272,11 @@ export function serenoModel(quote: QuoteRow, profile: ProfileRow, opts: SerenoOp
 
   // Titoli, dove li mettono il PDF di sempre e il foglio dell'editor: al centro il titolo del documento e sotto,
   // piccolo, il titolo del lavoro. Il titolo del documento è quello scritto dall'impresa; se manca o è uno di
-  // quelli generici (`GENERIC_TITLES`) è il nome del documento: «Preventivo». La descrizione generale non si
+  // quelli generici (`isGenericTitle`) è il nome del documento: «Preventivo». La descrizione generale non si
   // stampa: il PDF di sempre non l'ha mai stampata, e ripete il titolo.
   const label = sentence(qt(opts.kind === "capitolato" ? "specTitle" : "quote"));
   const riga1 = pdfText(quote.titoloPreventivoRiga1).trim();
-  const documentTitle = riga1 && !GENERIC_TITLES.has(riga1.toLowerCase()) ? riga1 : label;
+  const documentTitle = riga1 && !isGenericTitle(riga1) ? riga1 : label;
   // I preventivi vecchi possono avere nel titolo il segnaposto «– [Comune] ([Prov])»: qui non si stampa.
   const riga2 = stripLocationPlaceholder(pdfText(quote.titoloPreventivoRiga2));
   const jobTitle = riga2 && riga2.toLowerCase() !== documentTitle.toLowerCase() ? riga2 : "";

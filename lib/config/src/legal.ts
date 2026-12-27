@@ -28,6 +28,25 @@ export const LEGAL = {
 /** Nota standard a piè di preventivo. */
 export const QUOTE_FOOTER_NOTE = "Preventivo valido 30 giorni";
 export const QUOTE_FOOTER_NOTE_LONG = "Preventivo valido 30 giorni dalla data di emissione. Esclusi pratiche edilizie, imprevisti non visibili e lavorazioni non espressamente indicate.";
-export const QUOTE_DEFAULT_TITLE = "Analisi Economica e Computo Metrico Prezzato";
+/** Il titolo del documento di un preventivo nuovo. */
+export const QUOTE_DEFAULT_TITLE = "Preventivo";
+/**
+ * I titoli di fabbrica di ieri: «Analisi Economica e Computo Metrico Prezzato» (su ogni preventivo fino al
+ * 2026-12-27) e quello ereditato da QuoteAI. Il titolare li ha tolti: un preventivo è un «Preventivo».
+ * Non si scrivono più e non si mostrano più; le righe già salvate non vengono riscritte, si leggono
+ * «Preventivo» (`currentQuoteTitle`, applicata dalla colonna in lib/db).
+ */
+const RETIRED_QUOTE_TITLES = new Set(["analisi economica e computo metrico prezzato", "project quote & itemized estimate"]);
+
+/** Il titolo così com'è scritto, salvo i titoli di fabbrica di ieri, che valgono «Preventivo». */
+export function currentQuoteTitle(title: string): string {
+  return RETIRED_QUOTE_TITLES.has(title.trim().toLowerCase()) ? QUOTE_DEFAULT_TITLE : title;
+}
+
+/** Un titolo che non distingue un preventivo dall'altro: vuoto, «Preventivo» o un titolo di fabbrica di ieri. */
+export function isGenericQuoteTitle(title: string | null | undefined): boolean {
+  const t = currentQuoteTitle(title ?? "").trim().toLowerCase();
+  return !t || t === QUOTE_DEFAULT_TITLE.toLowerCase();
+}
 export const QUOTE_NB = "N.B. OGNI LAVORAZIONE RICHIESTA E NON INCLUSA NEL PRESENTE PREVENTIVO SARÀ OGGETTO DI PREVENTIVAZIONE E PAGAMENTO SEPARATI.";
 export const QUOTE_ACCEPTANCE_TEXT = "Il sottoscritto, presa visione del presente preventivo, ne accetta le condizioni sopra indicate e autorizza l'esecuzione dei lavori.";

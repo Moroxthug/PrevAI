@@ -20,7 +20,7 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { CAPITOLATO_REWRITE_PROMPT, ENRICH_VOCI_PROMPT } from "../lib/generateQuoteFromText.js";
 import {
   generateQuote, loadEngineContext, assembleComputo, withSources, engineErrorBody, EngineError,
-  DEFAULT_PAYMENT_TERMS, DEFAULT_QUOTE_TITLE, type EngineQuote, type ComputoChapter,
+  DEFAULT_PAYMENT_TERMS, type EngineQuote, type ComputoChapter,
 } from "../quotes/engine/index.js";
 import { fixTypos } from "../quotes/engine/typos.js";
 import type { QuoteChapter, QuoteDiscount, QuoteCompanySnapshot, QuoteClientData, QuoteItem } from "@workspace/db";
@@ -58,7 +58,7 @@ import { randomUUID } from "crypto";
 import { recordAiUsage } from "../lib/usage.js";
 import { requireAiBudget } from "../lib/aiBudget.js";
 import { extractFromPdf, extractFromDocx, extractFromXlsx } from "../lib/extractDocument.js";
-import { pianoPagante } from "@workspace/config";
+import { pianoPagante, QUOTE_DEFAULT_TITLE } from "@workspace/config";
 import { avviaProvaSeServe } from "../quotes/trial.js";
 import { saveAiOriginal, copyAiOriginal, renameAiOriginalLines, recordQuotePrices } from "../quotes/priceCapture.js";
 
@@ -530,10 +530,10 @@ L'utente ha allegato un documento con un computo metrico dettagliato. Ogni singo
       const ivaPercentuale = resolveQuoteTaxRate(undefined, profile?.province);
       const computo = assembleComputo({ chapters, refs: engineContext.refs, targetTotalEur: structured ? null : targetTotalEur, ivaPercentuale, requestText: rawInput, misure });
       draft = {
-        titoloRiga1: DEFAULT_QUOTE_TITLE,
+        titoloRiga1: QUOTE_DEFAULT_TITLE,
         titoloRiga2: "",
         cliente: { nome: "", indirizzo: "" },
-        descrizioneGenerale: numbered ? "Preventivo a voci generato dal listino prezzi caricato." : "Analisi economica e computo metrico prezzato",
+        descrizioneGenerale: numbered ? "Preventivo a voci generato dal listino prezzi caricato." : "Preventivo a voci generato dal documento caricato.",
         capitoli: computo.capitoli,
         original: computo.original,
         context: computo.context,
