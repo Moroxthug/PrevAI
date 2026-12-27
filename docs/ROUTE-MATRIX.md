@@ -14,11 +14,11 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 165 | POST | `/api/payments/webhook` | none | — | — | manual | — | n/a | — | — | constructEvent |
-| 434 | POST | `/api/payments/connect-webhook` | none | — | — | manual | — | n/a | — | — | constructEvent |
-| 506 | POST | `/api/whatsapp/webhook` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, x-hub-signature |
-| 548 | POST | `/api/meta-lead-ads/webhook` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, x-hub-signature |
-| 590 | POST | `/api/webhooks/resend` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, svix |
+| 166 | POST | `/api/payments/webhook` | none | — | — | manual | — | n/a | — | — | constructEvent |
+| 435 | POST | `/api/payments/connect-webhook` | none | — | — | manual | — | n/a | — | — | constructEvent |
+| 507 | POST | `/api/whatsapp/webhook` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, x-hub-signature |
+| 549 | POST | `/api/meta-lead-ads/webhook` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, x-hub-signature |
+| 591 | POST | `/api/webhooks/resend` | none | — | — | manual | — | n/a | — | — | timingSafeEqual, createHmac, svix |
 
 ## artifacts/api-server/src/routes/account.ts
 
@@ -160,22 +160,22 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 64 | GET | `/api/calendar/status` | session | integrations:view | — | none | — | n/a | — | — | — |
-| 85 | GET | `/api/calendar/:provider/connect` | session | integrations:full | — | zod | hasFeature(calendar_sync) | predicate | — | — | — |
-| 109 | GET | `/api/calendar/:provider/callback` | session | — | — | zod | — | helper | — | — | — |
-| 130 | DELETE | `/api/calendar/:provider/disconnect` | session | integrations:full | — | zod | — | helper | — | — | — |
-| 143 | PATCH | `/api/calendar/:provider/toggle` | session | integrations:full | — | zod | — | helper | — | — | — |
-| 161 | GET | `/api/calendar/sync-log` | session | integrations:view | — | none | — | n/a | — | — | — |
-| 196 | GET | `/api/calendar/agenda` | session | jobs:view | — | zod | hasFeature(jobs) | n/a | — | — | — |
-| 232 | POST | `/api/calendar/refresh` | session | integrations:view | — | none | hasFeature(calendar_sync) | n/a | — | — | — |
-| 286 | GET | `/api/calendar/feeds` | session | integrations:view | — | none | — | n/a | — | — | — |
-| 310 | POST | `/api/calendar/feeds` | session | integrations:full | — | zod | hasFeature(calendar_sync) | n/a | — | — | — |
-| 356 | PATCH | `/api/calendar/feeds/:id` | session | integrations:full | — | zod | — | predicate | — | — | — |
-| 381 | DELETE | `/api/calendar/feeds/:id` | session | integrations:full | — | none | — | predicate | — | — | — |
-| 402 | GET | `/api/calendar/publish` | session | integrations:view | — | none | — | n/a | — | — | — |
-| 423 | POST | `/api/calendar/publish` | session | integrations:full | — | none | — | n/a | — | — | — |
-| 440 | DELETE | `/api/calendar/publish` | session | integrations:full | — | none | — | n/a | — | — | — |
-| 454 | GET | `/api/calendar/feed/:token.ics` | none | — | feedLimiter | none | — | n/a | — | hash-lookup | — |
+| 69 | GET | `/api/calendar/status` | session | integrations:view | — | none | — | n/a | — | — | — |
+| 90 | GET | `/api/calendar/:provider/connect` | session | integrations:full | — | zod | hasFeature(calendar_sync) | predicate | — | — | — |
+| 114 | GET | `/api/calendar/:provider/callback` | session | — | — | zod | — | helper | — | — | — |
+| 135 | DELETE | `/api/calendar/:provider/disconnect` | session | integrations:full | — | zod | — | helper | — | — | — |
+| 148 | PATCH | `/api/calendar/:provider/toggle` | session | integrations:full | — | zod | — | helper | — | — | — |
+| 166 | GET | `/api/calendar/sync-log` | session | integrations:view | — | none | — | n/a | — | — | — |
+| 201 | GET | `/api/calendar/agenda` | session | jobs:view | — | zod | hasFeature(jobs) | n/a | — | — | — |
+| 237 | POST | `/api/calendar/refresh` | session | integrations:view | — | none | hasFeature(calendar_sync) | n/a | — | — | — |
+| 291 | GET | `/api/calendar/feeds` | session | integrations:view | — | none | — | n/a | — | — | — |
+| 315 | POST | `/api/calendar/feeds` | session | integrations:full | — | zod | hasFeature(calendar_sync) | n/a | — | — | — |
+| 361 | PATCH | `/api/calendar/feeds/:id` | session | integrations:full | — | zod | — | predicate | — | — | — |
+| 386 | DELETE | `/api/calendar/feeds/:id` | session | integrations:full | — | none | — | predicate | — | — | — |
+| 407 | GET | `/api/calendar/publish` | session | integrations:view | — | none | — | n/a | — | — | — |
+| 428 | POST | `/api/calendar/publish` | session | integrations:full | — | none | — | n/a | — | — | — |
+| 445 | DELETE | `/api/calendar/publish` | session | integrations:full | — | none | — | n/a | — | — | — |
+| 459 | GET | `/api/calendar/feed/:token.ics` | none | — | feedLimiter | none | — | n/a | — | hash-lookup | — |
 
 ## artifacts/api-server/src/routes/campaigns.ts
 
@@ -353,11 +353,11 @@ Columns — **Auth**: session (`requireAuth`), apiKey (`requireApiKey`), admin (
 
 | Line | Method | Path | Auth | Perm | RL | Val | Gate | Scope | Archived | Token | Webhook |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 58 | GET | `/api/email-connections/status` | session | integrations:view | — | none | — | n/a | — | — | — |
-| 80 | GET | `/api/email-connections/:provider/connect` | session | integrations:full | — | zod | hasFeature(gmail_send) | predicate | — | — | — |
-| 101 | GET | `/api/email-connections/:provider/callback` | session | — | — | zod | — | helper | — | — | — |
-| 122 | DELETE | `/api/email-connections/:provider/disconnect` | session | integrations:full | — | zod | — | helper | — | — | — |
-| 135 | PATCH | `/api/email-connections/:provider/toggle` | session | integrations:full | — | zod | — | helper | — | — | — |
+| 63 | GET | `/api/email-connections/status` | session | integrations:view | — | none | — | n/a | — | — | — |
+| 85 | GET | `/api/email-connections/:provider/connect` | session | integrations:full | — | zod | hasFeature(gmail_send) | predicate | — | — | — |
+| 106 | GET | `/api/email-connections/:provider/callback` | session | — | — | zod | — | helper | — | — | — |
+| 127 | DELETE | `/api/email-connections/:provider/disconnect` | session | integrations:full | — | zod | — | helper | — | — | — |
+| 140 | PATCH | `/api/email-connections/:provider/toggle` | session | integrations:full | — | zod | — | helper | — | — | — |
 
 ## artifacts/api-server/src/routes/feedback.ts
 

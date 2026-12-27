@@ -53,6 +53,11 @@ function requireGmailSendFeature(userId: string): Promise<{ ok: true } | { ok: f
 }
 
 const providerParam = z.enum(EMAIL_PROVIDERS);
+// A provider nobody offers is a 404 — not a failed parse inside the handler, which answered 500.
+router.param("provider", (_req, res, next, value) => {
+  if (providerParam.safeParse(value).success) next();
+  else res.status(404).json({ error: "Not found" });
+});
 
 // GET /api/email-connections/status
 router.get("/email-connections/status", requireAuth, requirePermission("integrations", "view"), async (req, res) => {

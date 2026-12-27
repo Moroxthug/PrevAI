@@ -33,6 +33,7 @@ import "./automations";
 import { logger } from "./lib/logger";
 import { ipRateLimiter } from "./lib/rateLimit";
 import { idempotency } from "./lib/idempotency";
+import { malformedIds } from "./middlewares/malformedIds";
 import { captureException, flush, installProcessHandlers, requestContext } from "./lib/errorTracking";
 import { redactTokens } from "@workspace/error-reporting";
 
@@ -727,6 +728,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // SYNC-1: una scrittura con Idempotency-Key viene eseguita una volta sola (lib/idempotency.ts).
 app.use("/api", idempotency());
+app.use("/api", malformedIds());
 app.use("/api", router);
 
 app.use(async (err: unknown, req: Request, res: Response, _next: NextFunction) => {

@@ -59,6 +59,11 @@ function requireCalendarFeature(userId: string): Promise<{ ok: true } | { ok: fa
 }
 
 const providerParam = z.enum(CALENDAR_PROVIDERS);
+// A provider nobody offers is a 404 — not a failed parse inside the handler, which answered 500.
+router.param("provider", (_req, res, next, value) => {
+  if (providerParam.safeParse(value).success) next();
+  else res.status(404).json({ error: "Not found" });
+});
 
 // GET /api/calendar/status — every connected provider's status
 router.get("/calendar/status", requireAuth, requirePermission("integrations", "view"), async (req, res) => {
