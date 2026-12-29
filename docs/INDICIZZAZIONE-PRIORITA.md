@@ -53,8 +53,8 @@ Criterio: prima le pagine che hanno già impressioni in Search Console (domanda 
 36. https://prevai.it/preventivi/ristrutturazione/torino/ — ✅ 08/11 richiesta
 37. https://prevai.it/preventivi/termoidraulico/torino/ — ✅ 08/11 richiesta
 38. https://prevai.it/preventivi/ristrutturazione/palermo/ — ✅ 08/11 richiesta
-39. https://prevai.it/preventivi/condizionatori/palermo/
-40. https://prevai.it/preventivi/ristrutturazione/genova/
+39. https://prevai.it/preventivi/condizionatori/palermo/ — ✅ 29/12 richiesta (era già indicizzata)
+40. https://prevai.it/preventivi/ristrutturazione/genova/ — ✅ 29/12 richiesta
 41. https://prevai.it/preventivi/ristrutturazione/bologna/
 42. https://prevai.it/preventivi/ristrutturazione/firenze/
 43. https://prevai.it/preventivi/ristrutturazione/bari/
@@ -111,3 +111,4 @@ F24. https://prevai.it/blog/zone-sismiche-citta-italiane/ — ✅ 4/11 richiesta
 | 04/11/2026 (2° giro) | 14–20 (lista B chiusa) | 14, 16, 17, 18, 20 "Indexing requested"; 15 e 19 già indicizzati. 21 non indicizzato ma "Quota exceeded" (11 richieste in giornata): riprendere dal 21 della lista C. |
 | 05/11/2026 | 21–28 | Tutti "Indexing requested", nessuno era già indicizzato (la 28 era sconosciuta a Google). 29 "Something went wrong", 30 "Quota exceeded" dopo 8 richieste: riprendere dalla 29. |
 | 08/11/2026 | 29–38 | 10 "Indexing requested", nessun errore né "Quota exceeded". 35 era già indicizzata (richiesta comunque, pagina /preventivi/); 29 e 37 sconosciute a Google, le altre "Discovered – currently not indexed". Riprendere dalla 39. |
+| 29/12/2026 | 39–40 | 2 "Indexing requested" (tetto giornaliero di 2). 39 era già indicizzata (richiesta comunque, pagina /preventivi/); 40 sconosciuta a Google. Nessun errore né "Quota exceeded". Riprendere dalla 41. |
